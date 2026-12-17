@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "pushbutton-nc",
   "name": "Botão pulsador NF",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Comando",
   "prefix": "S",
   "description": "Botão momentâneo normalmente fechado. Retorna ao estado de repouso quando solto.",
@@ -54,5 +54,8 @@
     "heightMm": 30,
     "mount": "panel-door",
     "bodyColor": "#cc1f1a"
+  },
+  "schematic": {
+    "actuator": "push"
   }
 }

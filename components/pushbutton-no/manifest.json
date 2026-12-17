@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "pushbutton-no",
   "name": "Botão pulsador NA",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Comando",
   "prefix": "S",
   "description": "Botão momentâneo normalmente aberto. Retorna ao estado de repouso quando solto.",
@@ -54,5 +54,8 @@
     "heightMm": 30,
     "mount": "panel-door",
     "bodyColor": "#1f9d55"
+  },
+  "schematic": {
+    "actuator": "push"
   }
 }

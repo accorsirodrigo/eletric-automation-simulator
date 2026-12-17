@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "thermal-overload-relay",
   "name": "Relé térmico de sobrecarga",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Proteção",
   "prefix": "FR",
   "description": "Relé térmico virtual. Simula a abertura dos polos e a alteração dos contatos auxiliares por disparo manual.",
@@ -164,5 +164,8 @@
     "bodyColor": "#b0bec5",
     "indicatorState": "tripped",
     "indicatorColor": "#e3342f"
+  },
+  "schematic": {
+    "actuator": "thermal"
   }
 }

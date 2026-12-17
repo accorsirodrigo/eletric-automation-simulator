@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "selector-switch-3pos",
   "name": "Chave seletora 3 posições (I-0-II)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Comando",
   "prefix": "SA",
   "description": "Chave seletora de três posições, com um comum e duas vias alternativas.",
@@ -88,5 +88,8 @@
     "heightMm": 30,
     "mount": "panel-door",
     "bodyColor": "#37474f"
+  },
+  "schematic": {
+    "actuator": "selector"
   }
 }

@@ -22,6 +22,7 @@ Schema: `schemas/component-manifest.v1.json` (gerado por `npm run validate:compo
 | `states[]` | `id`, `type` (`boolean`/`number`), `default`, `control?` |
 | `behaviors[]` | composição de primitivas (abaixo) |
 | `appearance` | dicas visuais (mm, cor, estado que acende indicador). Sem lógica. |
+| `schematic` | dica do símbolo no esquema elétrico exportado: `load` (`coil` padrão, `lamp`, `generic`) e `actuator` dos contatos (`push`, `estop`, `switch`, `selector`, `breaker`, `thermal`). Sem lógica; ausente = símbolo padrão derivado dos behaviors. |
 
 `control` torna o estado manipulável pela UI **e** por um mestre Modbus: `momentary` (botão, boolean), `toggle` (chave mantida, boolean), `selector` (posições discretas, number + `options`), `slider` (number, `min`/`max`/`step`/`unit`). Estados sem `control` são calculados pela engine.
 

@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "motor-protective-breaker-3p",
   "name": "Disjuntor motor 3P",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Proteção",
   "prefix": "QM",
   "description": "Disjuntor motor virtual com três polos e comando manual.",
@@ -108,5 +108,8 @@
     "heightMm": 90,
     "mount": "din-rail",
     "bodyColor": "#cfd8dc"
+  },
+  "schematic": {
+    "actuator": "breaker"
   }
 }

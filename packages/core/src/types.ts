@@ -279,6 +279,17 @@ export interface ComponentManifest {
   };
   /** Markdown da ficha ⓘ (ou caminho relativo, ex.: "./docs.md"). */
   documentation?: string;
+  /** Dicas do símbolo no esquema elétrico exportado (ver docs/COMPONENT-SDK.md). Só apresentação. */
+  schematic?: SchematicHints;
+}
+
+/**
+ * Símbolo (IEC 60617) escolhido para o componente no esquema. O resto vem dos behaviors:
+ * `load` → bobina (padrão), lâmpada ou carga genérica; `contact` → NA/NF + atuador.
+ */
+export interface SchematicHints {
+  load?: 'coil' | 'lamp' | 'generic';
+  actuator?: 'push' | 'estop' | 'switch' | 'selector' | 'breaker' | 'thermal';
 }
 
 /* ------------------------------ Projeto ------------------------------ */

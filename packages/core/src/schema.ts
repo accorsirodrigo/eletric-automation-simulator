@@ -295,5 +295,13 @@ export const componentManifestSchema = {
         svg: { type: 'string' },
       },
     },
+    schematic: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        load: { enum: ['coil', 'lamp', 'generic'] },
+        actuator: { enum: ['push', 'estop', 'switch', 'selector', 'breaker', 'thermal'] },
+      },
+    },
   },
 } as const;

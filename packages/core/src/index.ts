@@ -4,3 +4,4 @@ export { ComponentRegistry, ManifestValidationError, validateManifest } from './
 export { validateProject } from './project';
 export { importPrototypeV05, convertV05Ladder, V05_TYPE_MAP, type V05Model, type V05Component, type V05Rung } from './import-v05';
 export * from './plc-system';
+export { generateSchematicSvg, buildSchematicModel, type SchematicOptions, type SchematicModel, type SchematicRegistry } from './schematic';
