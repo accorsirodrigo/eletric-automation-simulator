@@ -12,7 +12,7 @@
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |
 | F5.1 | Modbus: mapa do CLP por manifesto, Unit IDs, AI bruto/float, MW, bridge WebSocket, painel na UI | ✅ |
 | F5.2 | **IHM**: módulo de telas de operação em janela separada, falando Modbus com o CLP — ver abaixo | ✅ |
-| F5.3 | **Exportar esquema elétrico** (na fila): gerar o diagrama do quadro montado (comando e potência) em SVG/PDF/DXF — ver abaixo | ⏳ |
+| F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em SVG e PDF (impressão); DXF, folha do CLP e multi-folhas pendentes — ver abaixo | 🟡 SVG/PDF entregues |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento em memória numérica (MW), saídas analógicas, contadores | ⏳ |
 | F7 | Arduino Uno (AVR8js + firmware HEX) | ⏳ |

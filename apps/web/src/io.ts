@@ -31,11 +31,40 @@ export function parseProjectFile(text: string): ImportResult {
   return errors.length ? { warnings, errors } : { project, warnings, errors: [] };
 }
 
+function safeName(name: string) {
+  return name.replace(/[^\p{L}\p{N} _.-]+/gu, '').trim() || 'projeto';
+}
+
+/** Baixa o esquema elétrico como arquivo SVG. */
+export function downloadSvg(name: string, svg: string) {
+  const blob = new Blob([svg], { type: 'image/svg+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${safeName(name)}.esquema.svg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Abre o esquema numa janela de impressão (A3 paisagem) — use "Salvar como PDF". Retorna false se o navegador bloqueou a janela. */
+export function printSvg(title: string, svg: string): boolean {
+  const w = window.open('', '_blank');
+  if (!w) return false;
+  const body = svg.replace(/^<\?xml[^>]*\?>\s*/, '').replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto"');
+  w.document.write(
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')} — esquema</title>` +
+      `<style>@page{size:A3 landscape;margin:10mm}html,body{margin:0;background:#fff}</style></head><body>${body}</body></html>`,
+  );
+  w.document.close();
+  w.focus();
+  setTimeout(() => w.print(), 300);
+  return true;
+}
+
 export function downloadJson(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${name.replace(/[^\p{L}\p{N} _.-]+/gu, '').trim() || 'projeto'}.project.json`;
+  a.download = `${safeName(name)}.project.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

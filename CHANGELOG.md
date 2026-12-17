@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — Exportar esquema elétrico (F5.3)
+
+- **Esquema elétrico em SVG** gerado do quadro montado (generateSchematicSvg em @quadrolab/core), com botões **Esquema** (SVG) e **PDF** (impressão A3) na barra:
+  - circuitos de **potência** e **comando** separados automaticamente, em trilhas verticais entre os barramentos;
+  - representação desmembrada (bobina e contatos em lugares diferentes) com referência cruzada olha.coluna;
+  - lista de materiais, lista de fios e carimbo.
+- Manifestos ganham o campo opcional schematic (dica de símbolo); lâmpadas, botões, seletoras, disjuntores e relé térmico foram anotados (versão 1.1.0).
+- Ficam para depois: DXF, folha do programa do CLP/mapa Modbus, múltiplas folhas.
+
 ## 1.0.0-alpha.6 — Módulos de expansão
 
 - **Módulos de expansão do CLP** acoplados à CPU (`expansionOf`, `slot`), com endereçamento contínuo por área:

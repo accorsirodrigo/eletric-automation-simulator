@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "pilot-lamp-24vdc-yellow",
   "name": "Sinaleiro amarelo 24 Vcc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Sinalização",
   "prefix": "H",
   "description": "Sinaleiro de 24 Vcc virtual.",
@@ -53,5 +53,8 @@
     "bodyColor": "#2d3748",
     "indicatorState": "lit",
     "indicatorColor": "#f6c343"
+  },
+  "schematic": {
+    "load": "lamp"
   }
 }

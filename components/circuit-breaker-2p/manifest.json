@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "circuit-breaker-2p",
   "name": "Disjuntor bipolar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Proteção",
   "prefix": "Q",
   "description": "Disjuntor virtual com 2 polo(s) acionado(s) em conjunto.",
@@ -81,5 +81,8 @@
     "heightMm": 85,
     "mount": "din-rail",
     "bodyColor": "#eceff1"
+  },
+  "schematic": {
+    "actuator": "breaker"
   }
 }
