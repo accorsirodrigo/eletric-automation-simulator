@@ -1,0 +1,92 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "selector-switch-3pos",
+  "name": "Chave seletora 3 posições (I-0-II)",
+  "version": "1.0.0",
+  "category": "Comando",
+  "prefix": "SA",
+  "description": "Chave seletora de três posições, com um comum e duas vias alternativas.",
+  "terminals": [
+    {
+      "id": "C",
+      "role": "contact",
+      "description": "Comum — Borne comum que pode se ligar a I ou II.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I",
+      "role": "contact",
+      "description": "Saída posição I — Conectada ao comum apenas na posição I.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "II",
+      "role": "contact",
+      "description": "Saída posição II — Conectada ao comum apenas na posição II.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "position",
+      "type": "number",
+      "default": 0,
+      "label": "Posição",
+      "control": {
+        "kind": "selector",
+        "options": [
+          {
+            "value": 1,
+            "label": "I"
+          },
+          {
+            "value": 0,
+            "label": "0"
+          },
+          {
+            "value": 2,
+            "label": "II"
+          }
+        ]
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "I"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "position",
+      "activeWhen": 1
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "II"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "position",
+      "activeWhen": 2
+    }
+  ],
+  "appearance": {
+    "widthMm": 30,
+    "heightMm": 30,
+    "mount": "panel-door",
+    "bodyColor": "#37474f"
+  }
+}

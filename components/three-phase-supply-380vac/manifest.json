@@ -1,0 +1,57 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "three-phase-supply-380vac",
+  "name": "Fonte trifásica 380 Vca",
+  "version": "1.0.0",
+  "category": "Alimentação",
+  "prefix": "G",
+  "description": "Fonte trifásica ideal para simulação de circuitos de potência.",
+  "terminals": [
+    {
+      "id": "L1",
+      "role": "power",
+      "description": "Fase 1 — Primeiro potencial de fase virtual.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "L2",
+      "role": "power",
+      "description": "Fase 2 — Segundo potencial de fase virtual.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "L3",
+      "role": "power",
+      "description": "Fase 3 — Terceiro potencial de fase virtual.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "three-phase-source",
+      "phases": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "voltage": 380,
+      "frequency": 60
+    }
+  ],
+  "appearance": {
+    "widthMm": 60,
+    "heightMm": 90,
+    "mount": "din-rail",
+    "bodyColor": "#8d6e63"
+  }
+}

@@ -1,0 +1,77 @@
+# Changelog
+
+## 1.0.0-alpha.6 — Módulos de expansão
+
+- **Módulos de expansão do CLP** acoplados à CPU (`expansionOf`, `slot`), com endereçamento contínuo por área:
+  - DI8, DI16 e DO8 (transistor);
+  - AI4 0–10 V e AI4 4–20 mA;
+  - AQ2 0–10 V e AQ2 4–20 mA.
+  - O CLP genérico aceita até 8 módulos.
+- **Saídas analógicas AQ:**
+  - ST (`AQ0 := expr;`) e MOVE no Ladder;
+  - limitadas à faixa do módulo; 0 fora de RUN;
+  - no Modbus, float32 a partir do IR 300.
+- **Indicador analógico** 0–10 V e 4–20 mA (`analog-meter`).
+- **Interface:**
+  - módulo da biblioteca acopla sozinho na CPU com vaga;
+  - Inspector com *Acoplado a*, *Slot* e endereços globais;
+  - bornes do módulo mostram o endereço global;
+  - monitor do CLP mostra AQ.
+- **IHM:** o gerador de telas cria a tela "E/S" quando há mais pontos do que cabem na Operação.
+- Exemplo `clp-modulos-expansao` e ADR 0005.
+
+## 1.0.0-alpha.5 — IHM
+
+- **IHM em janela separada** (`#hmi`, botão ▤ IHM). A comunicação com o CLP é só por Modbus TCP, via bridge. O mesmo bridge também fala com equipamento real em host:porta.
+- **Pacote `@quadrolab/hmi`:**
+  - codificação de tags (bool, int16, uint16, float32, uint32, escala);
+  - planejador de leituras agrupadas;
+  - gerador de telas a partir do mapa Modbus.
+- **Editor visual de telas:**
+  - 8 tipos de elemento;
+  - arrastar e redimensionar com grade;
+  - propriedades com notação Modbus e o nome do ponto no mapa;
+  - várias telas e configuração de comunicação.
+- **Bridge:**
+  - papel `hmi` (cliente Modbus TCP com pool de conexões);
+  - novo `ModbusTcpClient`.
+- **Projeto:** campo `hmi` (telas e conexão), sincronizado entre as janelas.
+- **Roadmap:** F5.3 (exportar esquema elétrico) e F5.4 (I/O configurável e módulos de expansão) entram na fila.
+
+## 1.0.0-alpha.4 — 2026-12-17
+- CLP: words INT16 `MW0..MW15` (ST numérico, Ladder `move` e `compare` entre valores, escrita externa em M/MW).
+- Modbus: mapa padrão declarado no manifesto do CLP (I→DI, Q→coils ro, M→coils 100+, MW→holding, AI bruto 0–27648 e float32, T.ET uint32), Unit ID por CLP, ordem de words ABCD/CDAB, exceções 0x0A/0x0B.
+- Bridge local (`npm run bridge`): Modbus TCP ⇄ WebSocket ⇄ interface web, por imagem de endereços; aceita só origens locais.
+- Interface: botão/painel Modbus com status, clientes conectados, tabela de endereços por Unit (com notação 1-based) e ordem das words; monitor mostra as words MW.
+- CLI: `modbus run <projeto>` (headless) e `modbus bridge`; validador do manifesto gerado em etapa própria (`gen:validator`).
+
+## 1.0.0-alpha.3 — 2026-12-17
+- `apps/web`: interface web (Vite + React + TS) com engine em Web Worker e tempo real × velocidade (0,1–5×).
+- Bancada SVG desenhada só a partir dos manifestos: arrastar, ligar bornes (toque/clique), fios coloridos por potencial (+, 0 V, L1/L2/L3), botões momentâneos, chaves, seletoras, sliders, indicadores, motor com sentido de giro, destaque de falhas.
+- Biblioteca com busca, ficha ⓘ (docs.md), inspetor (tag, descrição, estados iniciais/ao vivo, cor de fio), placa e trilhos DIN.
+- CLP na UI: LEDs de I/O e analógicas, RUN/STOP, editor de programa (Structured Text com numeração de linhas e erros ao vivo; Ladder em formulário; conversão Ladder→ST), troca de programa online, monitor de memória e temporizadores.
+- Projetos: exemplos, novo, abrir (1.0 ou v0.5 automático), exportar, autosave, desfazer/refazer.
+- Mobile: gavetas inferiores, pan com um dedo, pinça para zoom.
+
+## 1.0.0-alpha.2 — 2026-12-17
+- Novo pacote `@quadrolab/plc`: IR comum, compilador Ladder, compilador Structured Text (subconjunto IEC 61131-3 com IF/ELSIF, TON/TOF, aritmética, `VALID`), runtime de varredura determinístico.
+- Engine: tempo virtual (`advance`), behaviors `plc-runtime` e `analog-source`, `setProgram`, `plcMemory`; STOP mantém memória, perda de alimentação zera.
+- Componentes: CLP genérico 4DI/4DO/2AI, simuladores 0–10 V e 4–20 mA (validade NAMUR 3,6–21 mA). Os 23 tipos do protótipo estão migrados.
+- Importador v0.5 converte o programa Ladder do CLP.
+- Exemplos `clp-ladder-partida-analogico` e `clp-st-partida-alarme`; validador compila os programas dos exemplos.
+
+## 1.0.0-alpha.1 — 2026-12-17
+- Migração de 20 tipos do protótipo 0.5 para manifestos (disjuntores 1–4P, disjuntor motor, relé térmico, emergência, seletora I-0-II, chave mantida, contatores 2P/3P, fonte trifásica, motor, distribuidor...), com fichas ⓘ geradas das descrições originais.
+- Sinaleiros vermelho e amarelo como variantes puramente declarativas.
+- Engine: `three-phase-source`, `three-phase-load` (sentido de giro), `contact.activeWhen` para seletoras, controle `selector`, curto por classe de potencial, estados iniciais por instância.
+- Importador de projetos v0.5 (`importPrototypeV05`, `npm run import:v05`) e exemplo `partida-direta-trifasica` com mapa Modbus.
+
+## 1.0.0-alpha.0 — 2026-12-17
+- Monorepo (npm workspaces) com `@quadrolab/core`, `@quadrolab/engine`, `@quadrolab/modbus`.
+- Manifesto de componente v1 (JSON Schema + validação semântica) e registry com carga em runtime.
+- Engine lógica: selo, curto-circuito, oscilação, compatibilidade de tensão, potenciais por borne.
+- Componentes: fonte 24 Vcc, borne passante, botões NA/NF, relé 24 Vcc 1NA+1NF, sinaleiro verde.
+- Servidor Modbus TCP (FC 01–06, 15, 16) + CLI headless; exemplo de partida com retenção.
+
+## 0.1–0.5 (protótipo HTML, ChatGPT)
+Bancada 2.5D, 23 componentes, CLP com Ladder, analógicos, mobile, fichas ⓘ, placa configurável.

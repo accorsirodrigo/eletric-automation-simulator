@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Project, TerminalRef } from '@quadrolab/core';
+import type { StateValue } from '@quadrolab/engine';
+import type { PlcMemorySnapshot } from '@quadrolab/plc';
+import type { PlcSystems } from '@quadrolab/core';
+import { manifestOf } from '../catalog';
+import { layoutOf, potentialColor } from '../geometry';
+import { Device, type DeviceBus } from './Device';
+
+export type Selection = { kind: 'component'; id: string } | { kind: 'wire'; id: string } | undefined;
+
+interface Props {
+  project: Project;
+  states: Record<string, Record<string, StateValue>>;
+  potentials?: Record<string, string[]>;
+  plc?: Record<string, PlcMemorySnapshot>;
+  plcSystems?: PlcSystems;
+  faultComponents: Set<string>;
+  running: boolean;
+  selection: Selection;
+  onSelect(s: Selection): void;
+  onMove(id: string, x: number, y: number): void;
+  onConnect(a: TerminalRef, b: TerminalRef): void;
+  onControl(component: string, state: string, value: StateValue): void;
+  onInfo(type: string, id?: string): void;
+  onProgram(id: string): void;
+  fitSignal: number;
+}
+
+interface View {
+  x: number;
+  y: number;
+  k: number;
+}
+
+type Gesture =
+  | { kind: 'pan'; startX: number; startY: number; view: View; onDevice: boolean }
+  | { kind: 'drag'; id: string; dx: number; dy: number; moved: boolean }
+  | { kind: 'pinch'; dist: number; cx: number; cy: number; view: View };
+
+const key = (r: TerminalRef) => `${r.component}.${r.terminal}`;
+
+export function Board(props: Props) {
+  const { project, running } = props;
+  const svg = useRef<SVGSVGElement>(null);
+  const [view, setView] = useState<View>({ x: 20, y: 20, k: 0.7 });
+  const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number }>();
+  const [pending, setPending] = useState<TerminalRef>();
+  const [cursor, setCursor] = useState<{ x: number; y: number }>();
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<Gesture>(undefined);
+
+  const board = project.board ?? { widthMm: 1300, heightMm: 820, rails: [] };
+
+  const fit = useCallback(() => {
+    const el = svg.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 700) {
+      // celular: encaixa pela altura (legível) e começa no canto esquerdo; arraste para o lado
+      const k = Math.min(1, r.height / (board.heightMm + 40));
+      setView({ k, x: 10, y: (r.height - board.heightMm * k) / 2 });
+      return;
+    }
+    const k = Math.min(r.width / (board.widthMm + 40), r.height / (board.heightMm + 40));
+    setView({ k, x: (r.width - board.widthMm * k) / 2, y: (r.height - board.heightMm * k) / 2 });
+  }, [board.widthMm, board.heightMm]);
+
+  useEffect(() => {
+    fit();
+  }, [fit, props.fitSignal]);
+
+  useEffect(() => {
+    if (running) setPending(undefined);
+  }, [running]);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPending(undefined);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+
+  const toWorld = (clientX: number, clientY: number) => {
+    const r = svg.current!.getBoundingClientRect();
+    return { x: (clientX - r.left - view.x) / view.k, y: (clientY - r.top - view.y) / view.k };
+  };
+
+  const positions = useMemo(() => {
+    const m = new Map<string, { x: number; y: number }>();
+    for (const c of project.components) {
+      const p = dragPos?.id === c.id ? dragPos : c.position ?? { x: 40, y: 40 };
+      m.set(c.id, { x: p.x, y: p.y });
+    }
+    return m;
+  }, [project.components, dragPos]);
+
+  const terminalPoint = (r: TerminalRef) => {
+    const c = project.components.find((x) => x.id === r.component);
+    const p = positions.get(r.component);
+    if (!c || !p) return undefined;
+    const t = layoutOf(manifestOf(c.type)).terminals.find((t) => t.def.id === r.terminal);
+    return t ? { x: p.x + t.x, y: p.y + t.y, side: t.side } : undefined;
+  };
+
+  /* ------------------------------ ponteiro ------------------------------ */
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      gesture.current = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, view };
+      setDragPos(undefined);
+      return;
+    }
+    const target = e.target as Element;
+    const deviceId = target.closest('[data-device]')?.getAttribute('data-device');
+    if (deviceId && !running) {
+      const p = positions.get(deviceId)!;
+      const w = toWorld(e.clientX, e.clientY);
+      gesture.current = { kind: 'drag', id: deviceId, dx: w.x - p.x, dy: w.y - p.y, moved: false };
+      props.onSelect({ kind: 'component', id: deviceId });
+      return;
+    }
+    if (deviceId) props.onSelect({ kind: 'component', id: deviceId });
+    gesture.current = { kind: 'pan', startX: e.clientX, startY: e.clientY, view, onDevice: !!deviceId };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (pending) setCursor(toWorld(e.clientX, e.clientY));
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+    if (g.kind === 'pinch' && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const r = svg.current!.getBoundingClientRect();
+      const k = clamp(g.view.k * (dist / g.dist), 0.2, 3);
+      const cx = (a.x + b.x) / 2 - r.left;
+      const cy = (a.y + b.y) / 2 - r.top;
+      const wx = (g.cx - r.left - g.view.x) / g.view.k;
+      const wy = (g.cy - r.top - g.view.y) / g.view.k;
+      setView({ k, x: cx - wx * k, y: cy - wy * k });
+    } else if (g.kind === 'pan') {
+      setView({ ...g.view, x: g.view.x + e.clientX - g.startX, y: g.view.y + e.clientY - g.startY });
+    } else if (g.kind === 'drag') {
+      const w = toWorld(e.clientX, e.clientY);
+      const c = project.components.find((x) => x.id === g.id)!;
+      const L = layoutOf(manifestOf(c.type));
+      const x = clamp(Math.round((w.x - g.dx) / 5) * 5, 0, board.widthMm - L.w);
+      const y = clamp(Math.round((w.y - g.dy) / 5) * 5, 0, board.heightMm - L.h);
+      g.moved = true;
+      setDragPos({ id: g.id, x, y });
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    pointers.current.delete(e.pointerId);
+    if (g?.kind === 'drag' && g.moved && dragPos) props.onMove(dragPos.id, dragPos.x, dragPos.y);
+    // toque/clique simples no fundo (sem arrastar) limpa a seleção
+    if (g?.kind === 'pan' && !g.onDevice && Math.abs(e.clientX - g.startX) + Math.abs(e.clientY - g.startY) < 4) {
+      props.onSelect(undefined);
+    }
+    setDragPos(undefined);
+    if (pointers.current.size === 0 || g?.kind === 'pinch') gesture.current = undefined;
+  };
+
+  const onWheel = (e: React.WheelEvent) => {
+    const r = svg.current!.getBoundingClientRect();
+    const k = clamp(view.k * Math.exp(-e.deltaY * 0.0015), 0.2, 3);
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    setView({ k, x: mx - ((mx - view.x) / view.k) * k, y: my - ((my - view.y) / view.k) * k });
+  };
+
+  const onTerminal = (ref: TerminalRef) => {
+    if (running) return;
+    if (!pending) return setPending(ref);
+    if (key(pending) !== key(ref)) props.onConnect(pending, ref);
+    setPending(undefined);
+  };
+
+  /* ------------------------------ render ------------------------------ */
+
+  const pendingPoint = pending && terminalPoint(pending);
+
+  return (
+    <div className="board-wrap">
+      <svg
+        ref={svg}
+        className={`board ${running ? 'is-running' : ''} ${pending ? 'is-wiring' : ''}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onWheel={onWheel}
+      >
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1f2b3d" strokeWidth="1" />
+          </pattern>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+          <rect className="plate" x={0} y={0} width={board.widthMm} height={board.heightMm} rx={8} />
+          <rect x={0} y={0} width={board.widthMm} height={board.heightMm} fill="url(#grid)" rx={8} pointerEvents="none" />
+          {(board.rails ?? []).map((r, i) => (
+            <g key={r.id ?? i} className="rail" pointerEvents="none">
+              <rect x={r.x} y={r.y} width={r.orientation === 'h' ? r.length : 28} height={r.orientation === 'h' ? 28 : r.length} rx={3} />
+              <rect x={r.x + 3} y={r.y + 11} width={r.orientation === 'h' ? r.length - 6 : 22} height={6} className="rail-slot" />
+            </g>
+          ))}
+
+          <g className="wires">
+            {project.wires.map((w) => {
+              const a = terminalPoint(w.from);
+              const b = terminalPoint(w.to);
+              if (!a || !b) return null;
+              const live = running ? potentialColor(props.potentials?.[key(w.from)]) : undefined;
+              const sel = props.selection?.kind === 'wire' && props.selection.id === w.id;
+              const d = wirePath(a, b);
+              return (
+                <g key={w.id} className="wire" onPointerDown={(e) => { e.stopPropagation(); props.onSelect({ kind: 'wire', id: w.id }); }}>
+                  <path d={d} className="wire-hit" />
+                  {sel && <path d={d} className="wire-selected" />}
+                  <path
+                    d={d}
+                    className={`wire-line ${live ? 'live' : ''}`}
+                    stroke={live ?? (running ? '#3a4658' : w.color ?? '#8295aa')}
+                    filter={live && live !== '#3b82f6' ? 'url(#glow)' : undefined}
+                  />
+                </g>
+              );
+            })}
+            {pendingPoint && cursor && <path d={wirePath(pendingPoint, { ...cursor, side: 'bottom' })} className="wire-rubber" />}
+          </g>
+
+          {project.components.map((c) => {
+            const p = positions.get(c.id)!;
+            return (
+              <Device
+                key={c.id}
+                instance={c}
+                x={p.x}
+                y={p.y}
+                states={props.states[c.id] ?? {}}
+                potentials={props.potentials}
+                plc={props.plc?.[c.id]}
+                bus={busOf(props.plcSystems, c.id, props.plc)}
+                running={running}
+                selected={props.selection?.kind === 'component' && props.selection.id === c.id}
+                fault={props.faultComponents.has(c.id)}
+                pending={pending?.component === c.id ? pending.terminal : undefined}
+                onTerminal={(terminal) => onTerminal({ component: c.id, terminal })}
+                onControl={(s, v) => props.onControl(c.id, s, v)}
+                onInfo={() => props.onInfo(c.type, c.id)}
+                onProgram={() => props.onProgram(c.id)}
+              />
+            );
+          })}
+
+        </g>
+      </svg>
+      <div className="board-hud">
+        <button className="icon-btn" title="Aproximar" onClick={() => setView((v) => zoomAt(v, 1.2, svg.current!))}>＋</button>
+        <button className="icon-btn" title="Afastar" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, svg.current!))}>－</button>
+        <button className="icon-btn" title="Ajustar à tela" onClick={fit}>⤢</button>
+      </div>
+      {pending && (
+        <div className="wiring-hint">
+          Ligando <b>{pending.component}.{pending.terminal}</b> → toque em outro borne
+          <button onClick={() => setPending(undefined)}>Cancelar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function wirePath(a: { x: number; y: number; side: string }, b: { x: number; y: number; side: string }) {
+  const da = a.side === 'top' ? -1 : 1;
+  const db = b.side === 'top' ? -1 : 1;
+  const reach = Math.min(90, 30 + Math.hypot(a.x - b.x, a.y - b.y) / 4);
+  return `M ${a.x} ${a.y} C ${a.x} ${a.y + da * reach}, ${b.x} ${b.y + db * reach}, ${b.x} ${b.y}`;
+}
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function zoomAt(v: View, f: number, el: SVGSVGElement): View {
+  const r = el.getBoundingClientRect();
+  const k = clamp(v.k * f, 0.2, 3);
+  const mx = r.width / 2;
+  const my = r.height / 2;
+  return { k, x: mx - ((mx - v.x) / v.k) * k, y: my - ((my - v.y) / v.k) * k };
+}
+
+/** Dados de barramento de um módulo de expansão: CPU, slot, endereços globais e memória da CPU. */
+function busOf(systems: PlcSystems | undefined, id: string, plc?: Record<string, PlcMemorySnapshot>): DeviceBus | undefined {
+  const cpu = systems?.moduleOf.get(id);
+  const mod = cpu ? systems!.systems.get(cpu)?.modules.find((m) => m.id === id) : undefined;
+  if (!cpu || !mod) return undefined;
+  return { cpu, slot: mod.slot, addresses: Object.fromEntries(mod.addresses.map((a) => [a.local, a.address])), mem: plc?.[cpu] };
+}

@@ -1,0 +1,286 @@
+{
+  "formatVersion": 1,
+  "name": "CLP com módulos de expansão · DI8, DO8 e saídas analógicas",
+  "components": [
+    {
+      "id": "PS1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 35,
+        "y": 70
+      }
+    },
+    {
+      "id": "S1",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 200,
+        "y": 70
+      }
+    },
+    {
+      "id": "AI-S1",
+      "type": "analog-source-0-10v",
+      "position": {
+        "x": 35,
+        "y": 420
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 240,
+        "y": 280
+      },
+      "program": {
+        "language": "st",
+        "source": "(* QuadroLab — CPU + módulos de expansão (endereçamento contínuo)\n   CPU:   I0..I3  Q0..Q3  AI0..AI1\n   SM1 (DI8, slot 1)  → I4..I11\n   SM2 (DO8, slot 2)  → Q4..Q11\n   SM3 (AQ2 0-10 V, slot 3) → AQ0..AQ1 *)\n\n// chave S1 no módulo DI8 → lâmpada H1 no módulo DO8\nQ4 := I4;\n\n// H2 acende com o sinal acima de 7 V\nQ5 := AI0 >= 7.0;\n\n// saídas analógicas: repete o sinal e o inverte (indicadores P1 e P2)\nAQ0 := AI0;\nAQ1 := 10.0 - AI0;\n"
+      }
+    },
+    {
+      "id": "SM1",
+      "type": "plc-exp-di8",
+      "position": {
+        "x": 548,
+        "y": 280
+      },
+      "expansionOf": "PLC1",
+      "slot": 1
+    },
+    {
+      "id": "SM2",
+      "type": "plc-exp-do8",
+      "position": {
+        "x": 812,
+        "y": 280
+      },
+      "expansionOf": "PLC1",
+      "slot": 2
+    },
+    {
+      "id": "SM3",
+      "type": "plc-exp-aq2-v",
+      "position": {
+        "x": 1076,
+        "y": 280
+      },
+      "expansionOf": "PLC1",
+      "slot": 3
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "position": {
+        "x": 830,
+        "y": 540
+      }
+    },
+    {
+      "id": "H2",
+      "type": "pilot-lamp-24vdc-yellow",
+      "position": {
+        "x": 950,
+        "y": 540
+      }
+    },
+    {
+      "id": "P1",
+      "type": "analog-meter-v",
+      "position": {
+        "x": 1060,
+        "y": 540
+      }
+    },
+    {
+      "id": "P2",
+      "type": "analog-meter-v",
+      "position": {
+        "x": 1180,
+        "y": 540
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "SM1",
+        "terminal": "I0"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "SM2",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "SM2",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "SM2",
+        "terminal": "Q1"
+      },
+      "to": {
+        "component": "H2",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "H2",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "AI-S1",
+        "terminal": "SIG"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "AI0"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "AI-S1",
+        "terminal": "COM"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "SM3",
+        "terminal": "AQ0"
+      },
+      "to": {
+        "component": "P1",
+        "terminal": "SIG"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "SM3",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "P1",
+        "terminal": "COM"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "SM3",
+        "terminal": "AQ1"
+      },
+      "to": {
+        "component": "P2",
+        "terminal": "SIG"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "SM3",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "P2",
+        "terminal": "COM"
+      },
+      "color": "#458dde"
+    }
+  ]
+}

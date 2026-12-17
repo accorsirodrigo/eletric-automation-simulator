@@ -1,0 +1,233 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-generic-4di4do",
+  "name": "CLP genérico 24 Vcc (4 DI / 4 DO / 2 AI)",
+  "version": "1.1.0",
+  "category": "Automação",
+  "prefix": "PLC",
+  "description": "Controlador lógico programável. Lê as entradas, executa as redes Ladder e atualiza as saídas virtuais.",
+  "terminals": [
+    {
+      "id": "L+",
+      "role": "power",
+      "description": "Alimentação positiva — Recebe +24 V da fonte virtual.",
+      "position": {
+        "x": 0.111,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "M",
+      "role": "power",
+      "description": "Comum de alimentação — Referência 0 V da fonte.",
+      "position": {
+        "x": 0.222,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I0",
+      "role": "signal",
+      "description": "Entradas digitais — Cada entrada lê 1 quando recebe +24 V e o CLP está alimentado.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I1",
+      "role": "signal",
+      "description": "Entradas digitais — Cada entrada lê 1 quando recebe +24 V e o CLP está alimentado.",
+      "position": {
+        "x": 0.444,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I2",
+      "role": "signal",
+      "description": "Entradas digitais — Cada entrada lê 1 quando recebe +24 V e o CLP está alimentado.",
+      "position": {
+        "x": 0.556,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I3",
+      "role": "signal",
+      "description": "Entradas digitais — Cada entrada lê 1 quando recebe +24 V e o CLP está alimentado.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AI0",
+      "role": "signal",
+      "description": "Entrada analógica · tensão — Recebe sinal virtual de 0–10 V; use o simulador SV.",
+      "position": {
+        "x": 0.778,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AI1",
+      "role": "signal",
+      "description": "Entrada analógica · corrente — Recebe sinal virtual de 4–20 mA; use o simulador SI.",
+      "position": {
+        "x": 0.889,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "Q0",
+      "role": "signal",
+      "description": "Saídas digitais — Cada saída fornece +24 V quando sua bobina Ladder é verdadeira e o CLP está energizado.",
+      "position": {
+        "x": 0.2,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q1",
+      "role": "signal",
+      "description": "Saídas digitais — Cada saída fornece +24 V quando sua bobina Ladder é verdadeira e o CLP está energizado.",
+      "position": {
+        "x": 0.4,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q2",
+      "role": "signal",
+      "description": "Saídas digitais — Cada saída fornece +24 V quando sua bobina Ladder é verdadeira e o CLP está energizado.",
+      "position": {
+        "x": 0.6,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q3",
+      "role": "signal",
+      "description": "Saídas digitais — Cada saída fornece +24 V quando sua bobina Ladder é verdadeira e o CLP está energizado.",
+      "position": {
+        "x": 0.8,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Alimentado"
+    },
+    {
+      "id": "run",
+      "type": "boolean",
+      "default": true,
+      "label": "RUN",
+      "control": {
+        "kind": "toggle"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-runtime",
+      "supply": {
+        "positive": "L+",
+        "negative": "M",
+        "voltage": 24
+      },
+      "poweredState": "powered",
+      "runState": "run",
+      "digitalInputs": [
+        {
+          "terminal": "I0",
+          "address": "I0"
+        },
+        {
+          "terminal": "I1",
+          "address": "I1"
+        },
+        {
+          "terminal": "I2",
+          "address": "I2"
+        },
+        {
+          "terminal": "I3",
+          "address": "I3"
+        }
+      ],
+      "digitalOutputs": [
+        {
+          "terminal": "Q0",
+          "address": "Q0"
+        },
+        {
+          "terminal": "Q1",
+          "address": "Q1"
+        },
+        {
+          "terminal": "Q2",
+          "address": "Q2"
+        },
+        {
+          "terminal": "Q3",
+          "address": "Q3"
+        }
+      ],
+      "analogInputs": [
+        {
+          "terminal": "AI0",
+          "address": "AI0",
+          "signal": "voltage",
+          "min": 0,
+          "max": 10,
+          "unit": "V"
+        },
+        {
+          "terminal": "AI1",
+          "address": "AI1",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        }
+      ],
+      "expansion": {
+        "maxModules": 8
+      },
+      "memoryBits": 8,
+      "memoryWords": 16,
+      "timers": 4,
+      "scanTimeMs": 10,
+      "languages": [
+        "ladder",
+        "st"
+      ],
+      "modbus": {
+        "inputs": 0,
+        "outputs": 0,
+        "memory": 100,
+        "words": 0,
+        "analogRaw": 0,
+        "analogFloat": 100,
+        "timerElapsed": 200,
+        "analogRawFullScale": 27648,
+        "analogOutFloat": 300
+      }
+    }
+  ],
+  "appearance": {
+    "widthMm": 90,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

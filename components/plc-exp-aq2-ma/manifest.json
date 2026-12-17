@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-aq2-ma",
+  "name": "Módulo de expansão 2 AQ 4–20 mA",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 2 saídas analógicas 4–20 mA. O programa escreve o valor em mA (ex.: AQ0 := 7.5;).",
+  "terminals": [
+    {
+      "id": "AQ0",
+      "role": "signal",
+      "description": "Saída analógica AQ0 — Sinal 4–20 mA imposto pelo programa; limitado à faixa, 0 com a CPU fora de RUN.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "AQ1",
+      "role": "signal",
+      "description": "Saída analógica AQ1 — Sinal 4–20 mA imposto pelo programa; limitado à faixa, 0 com a CPU fora de RUN.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "M",
+      "role": "signal",
+      "description": "Comum analógico — Referência das saídas; ligue ao COM do equipamento comandado.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "analogCommon": "M",
+      "analogOutputs": [
+        {
+          "terminal": "AQ0",
+          "address": "AQ0",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        },
+        {
+          "terminal": "AQ1",
+          "address": "AQ1",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

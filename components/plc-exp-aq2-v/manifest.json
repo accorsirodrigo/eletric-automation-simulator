@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-aq2-v",
+  "name": "Módulo de expansão 2 AQ 0–10 V",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 2 saídas analógicas 0–10 V. O programa escreve o valor em V (ex.: AQ0 := 7.5;).",
+  "terminals": [
+    {
+      "id": "AQ0",
+      "role": "signal",
+      "description": "Saída analógica AQ0 — Sinal 0–10 V imposto pelo programa; limitado à faixa, 0 com a CPU fora de RUN.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "AQ1",
+      "role": "signal",
+      "description": "Saída analógica AQ1 — Sinal 0–10 V imposto pelo programa; limitado à faixa, 0 com a CPU fora de RUN.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "M",
+      "role": "signal",
+      "description": "Comum analógico — Referência das saídas; ligue ao COM do equipamento comandado.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "analogCommon": "M",
+      "analogOutputs": [
+        {
+          "terminal": "AQ0",
+          "address": "AQ0",
+          "signal": "voltage",
+          "min": 0,
+          "max": 10,
+          "unit": "V"
+        },
+        {
+          "terminal": "AQ1",
+          "address": "AQ1",
+          "signal": "voltage",
+          "min": 0,
+          "max": 10,
+          "unit": "V"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

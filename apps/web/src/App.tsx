@@ -1,0 +1,377 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { plcExpansionOf, plcRuntimeOf, resolvePlcSystems, validateProject, type PlcProgram, type Project, type TerminalRef } from '@quadrolab/core';
+import type { StateValue } from '@quadrolab/engine';
+import { examples, manifestOf, registry } from './catalog';
+import { layoutOf } from './geometry';
+import { downloadJson, parseProjectFile } from './io';
+import { useSimulation } from './sim/useSimulation';
+import { emptyProject, nextTag, uid, useProjectStore } from './store';
+import { Board, type Selection } from './components/Board';
+import { InfoDialog } from './components/InfoDialog';
+import { Inspector } from './components/Inspector';
+import { Library } from './components/Library';
+import { PlcEditor } from './components/PlcEditor';
+import { ModbusPanel } from './components/ModbusPanel';
+import { CHANNEL, type ChannelMsg } from './hmi/HmiApp';
+
+type Drawer = 'library' | 'inspector' | undefined;
+
+export function App() {
+  const store = useProjectStore();
+  const { project, update } = store;
+  const sim = useSimulation();
+  const [selection, setSelection] = useState<Selection>();
+  const [info, setInfo] = useState<{ type: string; id?: string }>();
+  const [programFor, setProgramFor] = useState<string>();
+  const [drawer, setDrawer] = useState<Drawer>();
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'warn' | 'error' }>();
+  const [fitSignal, setFitSignal] = useState(0);
+  const [modbusOpen, setModbusOpen] = useState(false);
+
+  // janela de IHM: recebe telas editadas e envia o projeto atualizado
+  const channel = useRef<BroadcastChannel>(undefined);
+  useEffect(() => {
+    const ch = new BroadcastChannel(CHANNEL);
+    channel.current = ch;
+    ch.onmessage = (e: MessageEvent<ChannelMsg>) => {
+      if (e.data.t === 'hmi') {
+        const hmi = e.data.hmi;
+        update((d) => { d.hmi = hmi; });
+      } else if (e.data.t === 'hello-hmi') ch.postMessage({ t: 'project', project: projectRef.current } satisfies ChannelMsg);
+    };
+    return () => ch.close();
+  }, [update]);
+  const projectRef = useRef(project);
+  useEffect(() => {
+    projectRef.current = project;
+    channel.current?.postMessage({ t: 'project', project } satisfies ChannelMsg);
+  }, [project]);
+
+  const openHmi = () => {
+    const url = `${location.pathname}${location.search}#hmi`;
+    const w = window.open(url, 'quadrolab-hmi', 'popup,width=1100,height=720');
+    if (!w) notify('O navegador bloqueou a janela. Permita pop-ups ou abra manualmente o endereço com #hmi.', 'warn');
+  };
+  const fileInput = useRef<HTMLInputElement>(null);
+  const running = sim.running;
+
+  const notify = useCallback((text: string, kind: 'ok' | 'warn' | 'error' = 'ok') => {
+    setToast({ text, kind });
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(undefined), toast.kind === 'error' ? 7000 : 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  /** Estados exibidos: ao vivo na simulação; senão, padrão do manifesto + valores iniciais do projeto. */
+  const designStates = useMemo(() => {
+    const out: Record<string, Record<string, StateValue>> = {};
+    for (const c of project.components) {
+      const m = manifestOf(c.type);
+      out[c.id] = { ...Object.fromEntries((m.states ?? []).map((s) => [s.id, s.default])), ...(c.states ?? {}) };
+    }
+    return out;
+  }, [project.components]);
+  const states = running && sim.frame ? sim.frame.states : designStates;
+  const faultComponents = useMemo(() => new Set((sim.frame?.faults ?? []).flatMap((f) => f.components)), [sim.frame?.faults]);
+
+  /* ------------------------------ ações ------------------------------ */
+
+  // CPU + módulos de expansão (endereços globais), derivado do projeto
+  const plcSystems = useMemo(() => resolvePlcSystems(project, registry), [project]);
+
+  const addComponent = (type: string) => {
+    const m = manifestOf(type);
+    const L = layoutOf(m);
+    const board = project.board ?? { widthMm: 1300, heightMm: 820 };
+    const id = nextTag(project, m.prefix);
+    // procura um espaço livre em grade
+    let pos = { x: 40, y: 60 };
+    search: for (let y = 60; y < board.heightMm - L.h; y += 40) {
+      for (let x = 40; x < board.widthMm - L.w; x += 40) {
+        const free = project.components.every((c) => {
+          const o = layoutOf(manifestOf(c.type));
+          const p = c.position ?? { x: 0, y: 0 };
+          return x + L.w + 20 < p.x || p.x + o.w + 20 < x || y + L.h + 40 < p.y || p.y + o.h + 40 < y;
+        });
+        if (free) {
+          pos = { x, y };
+          break search;
+        }
+      }
+    }
+    // módulo de expansão: acopla na primeira CPU compatível com vaga, no próximo slot
+    let attach: { expansionOf: string; slot: number } | undefined;
+    if (plcExpansionOf(registry, type)) {
+      for (const c of project.components) {
+        const max = plcRuntimeOf(registry, c.type)?.expansion?.maxModules;
+        if (!max) continue;
+        const mods = plcSystems.systems.get(c.id)?.modules ?? [];
+        if (mods.length >= max) continue;
+        attach = { expansionOf: c.id, slot: Math.max(0, ...mods.map((x) => x.slot)) + 1 };
+        break;
+      }
+    }
+    update((d) => {
+      d.components.push({ id, type, position: pos, ...(m.behaviors.some((b) => b.type === 'plc-runtime') ? { program: { language: 'st', source: '' } as PlcProgram } : {}), ...attach });
+    });
+    setSelection({ kind: 'component', id });
+    setDrawer(undefined);
+    notify(attach ? `${id} adicionado — ${m.name}, acoplado ao ${attach.expansionOf} (slot ${attach.slot})` : `${id} adicionado — ${m.name}`);
+  };
+
+  const connect = (a: TerminalRef, b: TerminalRef) => {
+    const same = (x: TerminalRef, y: TerminalRef) => x.component === y.component && x.terminal === y.terminal;
+    if (project.wires.some((w) => (same(w.from, a) && same(w.to, b)) || (same(w.from, b) && same(w.to, a)))) {
+      notify('Esses bornes já estão ligados.', 'warn');
+      return;
+    }
+    const id = uid();
+    update((d) => {
+      d.wires.push({ id, from: a, to: b, color: '#8295aa' });
+    });
+    setSelection({ kind: 'wire', id });
+  };
+
+  const control = (component: string, state: string, value: StateValue) => {
+    if (running) return sim.set(component, state, value);
+    const def = manifestOf(project.components.find((c) => c.id === component)!.type).states?.find((s) => s.id === state);
+    if (!def?.control || def.control.kind === 'momentary') return;
+    update((d) => {
+      const c = d.components.find((x) => x.id === component)!;
+      const next = { ...(c.states ?? {}), [state]: value };
+      if (next[state] === def.default) delete next[state];
+      c.states = Object.keys(next).length ? next : undefined;
+    });
+  };
+
+  const rename = (from: string, to: string): string | undefined => {
+    if (!/^[A-Za-z0-9_-]+$/.test(to)) return 'Use letras, números, _ ou -.';
+    if (project.components.some((c) => c.id === to)) return `Já existe ${to}.`;
+    update((d) => {
+      d.components.find((c) => c.id === from)!.id = to;
+      for (const w of d.wires) {
+        if (w.from.component === from) w.from.component = to;
+        if (w.to.component === from) w.to.component = to;
+      }
+      for (const b of d.modbus?.bindings ?? []) if (b.ref.startsWith(`${from}.`)) b.ref = `${to}.${b.ref.slice(from.length + 1)}`;
+      for (const c of d.components) if (c.expansionOf === from) c.expansionOf = to;
+      if (d.modbus?.plcUnits?.[from] !== undefined) {
+        d.modbus.plcUnits[to] = d.modbus.plcUnits[from]!;
+        delete d.modbus.plcUnits[from];
+      }
+    });
+    setSelection({ kind: 'component', id: to });
+    return undefined;
+  };
+
+  const removeSelection = useCallback(() => {
+    if (running || !selection) return;
+    if (selection.kind === 'wire') update((d) => { d.wires = d.wires.filter((w) => w.id !== selection.id); });
+    else {
+      update((d) => {
+        d.components = d.components.filter((c) => c.id !== selection.id);
+        d.wires = d.wires.filter((w) => w.from.component !== selection.id && w.to.component !== selection.id);
+        if (d.modbus) d.modbus.bindings = d.modbus.bindings.filter((b) => !b.ref.startsWith(`${selection.id}.`));
+        // módulos da CPU removida ficam soltos
+        for (const c of d.components) if (c.expansionOf === selection.id) { delete c.expansionOf; delete c.slot; }
+      });
+    }
+    setSelection(undefined);
+  }, [running, selection, update]);
+
+  const toggleRun = () => {
+    if (running) return sim.stop();
+    const issues = validateProject(project, registry);
+    if (issues.length) return notify(`Projeto inválido: ${issues[0]}`, 'error');
+    setProgramFor(undefined);
+    sim.start(project);
+  };
+
+  const applyProgram = (id: string, program: PlcProgram) => {
+    update((d) => { d.components.find((c) => c.id === id)!.program = program; });
+    if (running) sim.program(id, program);
+    notify(running ? 'Programa carregado no CLP (online).' : 'Programa salvo.');
+    setProgramFor(undefined);
+  };
+
+  const openProject = (p: Project, msg?: string) => {
+    if (running) sim.stop();
+    store.replace(p);
+    setSelection(undefined);
+    setFitSignal((x) => x + 1);
+    if (msg) notify(msg);
+  };
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const r = parseProjectFile(await f.text());
+    if (!r.project) return notify(r.errors.join(' · '), 'error');
+    openProject(r.project, [`"${r.project.name}" aberto.`, ...r.warnings].join(' '));
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]');
+      if (typing) return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
+        e.preventDefault();
+        removeSelection();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !running) {
+        e.preventDefault();
+        if (e.shiftKey) store.redo();
+        else store.undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !running) {
+        e.preventDefault();
+        store.redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selection, removeSelection, running, store]);
+
+  useEffect(() => {
+    if (sim.error) notify(sim.error, 'error');
+  }, [sim.error, notify]);
+
+  const programComponent = programFor ? project.components.find((c) => c.id === programFor) : undefined;
+  const programBehavior = programComponent ? plcSystems.systems.get(programComponent.id)?.behavior : undefined;
+  const faults = sim.frame?.faults ?? [];
+
+  return (
+    <div className={`app ${drawer ? `drawer-${drawer}` : ''}`}>
+      <header className="toolbar">
+        <div className="brand">
+          <span className="logo">▣</span>
+          <span>QuadroLab</span>
+        </div>
+        <input
+          className="project-name"
+          value={project.name}
+          disabled={running}
+          onChange={(e) => update((d) => { d.name = e.target.value; })}
+          aria-label="Nome do projeto"
+        />
+        <div className="tool-group">
+          <select
+            className="examples"
+            value=""
+            disabled={running}
+            onChange={(e) => {
+              const ex = examples.find((x) => x.file === e.target.value);
+              if (ex) openProject(ex.project, `Exemplo "${ex.project.name}" aberto.`);
+            }}
+          >
+            <option value="">Exemplos…</option>
+            {examples.map((e) => <option key={e.file} value={e.file}>{e.project.name}</option>)}
+          </select>
+          <button disabled={running} onClick={() => openProject(emptyProject(), 'Quadro vazio.')}>Novo</button>
+          <button disabled={running} onClick={() => fileInput.current?.click()}>Abrir</button>
+          <button onClick={() => downloadJson(project.name, project)}>Exportar</button>
+          <button className="icon-btn" title="Desfazer (Ctrl+Z)" disabled={running || !store.canUndo} onClick={store.undo}>↶</button>
+          <button className="icon-btn" title="Refazer (Ctrl+Y)" disabled={running || !store.canRedo} onClick={store.redo}>↷</button>
+        </div>
+        <button onClick={openHmi} title="Abrir a IHM em outra janela (comunica por Modbus via bridge)">
+          ▤ IHM
+        </button>
+        <button className={`modbus-btn ${sim.bridge.state}`} onClick={() => setModbusOpen(true)} title="Modbus TCP">
+          <span className="dot" /> Modbus{sim.bridge.state === 'connected' && sim.bridge.clients ? ` · ${sim.bridge.clients}` : ''}
+        </button>
+        <span className="grow" />
+        <div className="tool-group run-group">
+          {running && (
+            <>
+              <span className={`sim-status ${faults.length ? 'bad' : ''}`}>
+                {faults.length ? `⚠ ${faults.length} falha(s)` : '● simulando'} · {((sim.frame?.time ?? 0) / 1000).toFixed(1)} s
+              </span>
+              <select value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))} title="Velocidade do tempo">
+                {[0.1, 0.5, 1, 2, 5].map((s) => <option key={s} value={s}>{s}×</option>)}
+              </select>
+            </>
+          )}
+          <button className={running ? 'stop' : 'primary run'} onClick={toggleRun}>
+            {running ? '■ Parar' : '▶ Simular'}
+          </button>
+        </div>
+        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+      </header>
+
+      <aside className="panel left">
+        <Library disabled={running} onAdd={addComponent} onInfo={(type) => setInfo({ type })} />
+      </aside>
+
+      <main className="stage">
+        <Board
+          project={project}
+          states={states}
+          potentials={sim.frame?.potentials}
+          plc={sim.frame?.plc}
+          plcSystems={plcSystems}
+          faultComponents={faultComponents}
+          running={running}
+          selection={selection}
+          onSelect={(s) => { setSelection(s); }}
+          onMove={(id, x, y) => update((d) => { d.components.find((c) => c.id === id)!.position = { x, y }; })}
+          onConnect={connect}
+          onControl={control}
+          onInfo={(type, id) => setInfo({ type, id })}
+          onProgram={setProgramFor}
+          fitSignal={fitSignal}
+        />
+        {running && faults.length > 0 && (
+          <div className="fault-banner">
+            {faults.slice(0, 3).map((f, i) => <div key={i}>⚠ {f.message}</div>)}
+          </div>
+        )}
+      </main>
+
+      <aside className="panel right">
+        <Inspector
+          project={project}
+          selection={selection}
+          running={running}
+          states={states}
+          plc={sim.frame?.plc}
+          plcSystems={plcSystems}
+          faults={faults}
+          time={sim.frame?.time}
+          update={update}
+          onRename={rename}
+          onDelete={removeSelection}
+          onInfo={(type, id) => setInfo({ type, id })}
+          onProgram={setProgramFor}
+          onControl={control}
+        />
+        <p className="muted small save-status">{store.saveStatus}</p>
+      </aside>
+
+      <nav className="mobile-bar">
+        <button className={drawer === 'library' ? 'active' : ''} onClick={() => setDrawer(drawer === 'library' ? undefined : 'library')}>＋ Componentes</button>
+        <button className={drawer === 'inspector' ? 'active' : ''} onClick={() => setDrawer(drawer === 'inspector' ? undefined : 'inspector')}>
+          {selection ? 'Propriedades' : 'Projeto'}
+        </button>
+        <button className={running ? 'stop' : 'primary'} onClick={toggleRun}>{running ? '■ Parar' : '▶ Simular'}</button>
+      </nav>
+      {drawer && <div className="drawer-shade" onClick={() => setDrawer(undefined)} />}
+
+      {info && <InfoDialog type={info.type} tag={info.id} onClose={() => setInfo(undefined)} />}
+      {programComponent && programBehavior && (
+        <PlcEditor
+          key={programComponent.id}
+          tag={programComponent.id}
+          behavior={programBehavior}
+          program={programComponent.program}
+          running={running}
+          mem={sim.frame?.plc[programComponent.id]}
+          onApply={(p) => applyProgram(programComponent.id, p)}
+          onClose={() => setProgramFor(undefined)}
+        />
+      )}
+      {modbusOpen && (
+        <ModbusPanel project={project} running={running} status={sim.bridge} onConnect={sim.setBridge} update={update} onClose={() => setModbusOpen(false)} />
+      )}
+      {toast && <div className={`toast ${toast.kind}`} onClick={() => setToast(undefined)}>{toast.text}</div>}
+    </div>
+  );
+}

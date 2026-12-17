@@ -1,0 +1,140 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-di8",
+  "name": "Módulo de expansão 8 DI 24 Vcc",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 8 entradas digitais 24 Vcc (tipo PNP/sink) para o barramento do CLP.",
+  "terminals": [
+    {
+      "id": "I0",
+      "role": "signal",
+      "description": "Entrada digital I0 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.111,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I1",
+      "role": "signal",
+      "description": "Entrada digital I1 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.222,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I2",
+      "role": "signal",
+      "description": "Entrada digital I2 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I3",
+      "role": "signal",
+      "description": "Entrada digital I3 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.444,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I4",
+      "role": "signal",
+      "description": "Entrada digital I4 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.556,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I5",
+      "role": "signal",
+      "description": "Entrada digital I5 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I6",
+      "role": "signal",
+      "description": "Entrada digital I6 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.778,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I7",
+      "role": "signal",
+      "description": "Entrada digital I7 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.889,
+        "y": 0.08
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "digitalInputs": [
+        {
+          "terminal": "I0",
+          "address": "I0"
+        },
+        {
+          "terminal": "I1",
+          "address": "I1"
+        },
+        {
+          "terminal": "I2",
+          "address": "I2"
+        },
+        {
+          "terminal": "I3",
+          "address": "I3"
+        },
+        {
+          "terminal": "I4",
+          "address": "I4"
+        },
+        {
+          "terminal": "I5",
+          "address": "I5"
+        },
+        {
+          "terminal": "I6",
+          "address": "I6"
+        },
+        {
+          "terminal": "I7",
+          "address": "I7"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

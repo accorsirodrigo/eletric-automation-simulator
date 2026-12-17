@@ -1,0 +1,208 @@
+{
+  "formatVersion": 1,
+  "name": "Partida com retenção (selo) — 24 Vcc",
+  "board": {
+    "widthMm": 600,
+    "heightMm": 400,
+    "rails": [
+      {
+        "x": 20,
+        "y": 60,
+        "length": 560,
+        "orientation": "h"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "G1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 30,
+        "y": 40
+      }
+    },
+    {
+      "id": "X1",
+      "type": "terminal-block-2",
+      "position": {
+        "x": 100,
+        "y": 40
+      }
+    },
+    {
+      "id": "S0",
+      "type": "pushbutton-nc",
+      "label": "Desliga",
+      "position": {
+        "x": 40,
+        "y": 300
+      }
+    },
+    {
+      "id": "S1",
+      "type": "pushbutton-no",
+      "label": "Liga",
+      "position": {
+        "x": 100,
+        "y": 300
+      }
+    },
+    {
+      "id": "K1",
+      "type": "relay-24vdc-1no1nc",
+      "position": {
+        "x": 160,
+        "y": 40
+      }
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "label": "Em operação",
+      "position": {
+        "x": 160,
+        "y": 300
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "W1",
+      "from": {
+        "component": "G1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S0",
+        "terminal": "11"
+      },
+      "color": "#c62828"
+    },
+    {
+      "id": "W2",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#1565c0"
+    },
+    {
+      "id": "W3",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#1565c0"
+    },
+    {
+      "id": "W4",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "13"
+      },
+      "color": "#1565c0"
+    },
+    {
+      "id": "W5",
+      "from": {
+        "component": "K1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#1565c0"
+    },
+    {
+      "id": "W6",
+      "from": {
+        "component": "G1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "X1",
+        "terminal": "1"
+      },
+      "color": "#1e3a8a"
+    },
+    {
+      "id": "W7",
+      "from": {
+        "component": "X1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A2"
+      },
+      "color": "#1e3a8a"
+    },
+    {
+      "id": "W8",
+      "from": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      },
+      "color": "#1565c0"
+    },
+    {
+      "id": "W9",
+      "from": {
+        "component": "X1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "color": "#1e3a8a"
+    }
+  ],
+  "modbus": {
+    "unitId": 1,
+    "bindings": [
+      {
+        "table": "coil",
+        "address": 0,
+        "ref": "S1.pressed",
+        "description": "Botão LIGA (escrever 1 = pressionar)"
+      },
+      {
+        "table": "coil",
+        "address": 1,
+        "ref": "S0.pressed",
+        "description": "Botão DESLIGA (escrever 1 = pressionar)"
+      },
+      {
+        "table": "discrete-input",
+        "address": 0,
+        "ref": "K1.energized",
+        "description": "Bobina K1"
+      },
+      {
+        "table": "discrete-input",
+        "address": 1,
+        "ref": "H1.lit",
+        "description": "Sinaleiro H1"
+      }
+    ]
+  }
+}

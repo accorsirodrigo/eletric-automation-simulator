@@ -1,0 +1,192 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "contactor-3p-24vdc",
+  "name": "Contator tripolar 24 Vcc (1NA+1NF)",
+  "version": "1.0.0",
+  "category": "Contatores e relés",
+  "prefix": "KM",
+  "description": "Contator virtual com 3 polos principais, bobina de 24 Vcc e dois contatos auxiliares.",
+  "terminals": [
+    {
+      "id": "1",
+      "role": "contact",
+      "description": "Contato principal · polo 1 — 1: entrada; 2: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.143,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "3",
+      "role": "contact",
+      "description": "Contato principal · polo 2 — 3: entrada; 4: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.286,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "5",
+      "role": "contact",
+      "description": "Contato principal · polo 3 — 5: entrada; 6: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.429,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "13",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.571,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "21",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": {
+        "x": 0.714,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "A1",
+      "role": "coil",
+      "description": "Positivo da bobina — Entrada de +24 V para energizar a bobina.",
+      "position": {
+        "x": 0.857,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "2",
+      "role": "contact",
+      "description": "Contato principal · polo 1 — 1: entrada; 2: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.143,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "4",
+      "role": "contact",
+      "description": "Contato principal · polo 2 — 3: entrada; 4: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.286,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "6",
+      "role": "contact",
+      "description": "Contato principal · polo 3 — 5: entrada; 6: saída. Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.429,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "14",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": {
+        "x": 0.571,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "22",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": {
+        "x": 0.714,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A2",
+      "role": "coil",
+      "description": "Retorno da bobina — Retorno 0 V; junto com A1 permite energizar a bobina.",
+      "position": {
+        "x": 0.857,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Bobina energizada"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "A1",
+        "A2"
+      ],
+      "state": "energized",
+      "ratedVoltage": 24
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "1",
+        "2"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "3",
+        "4"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "5",
+        "6"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "13",
+        "14"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "21",
+        "22"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "energized"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 80,
+    "mount": "din-rail",
+    "bodyColor": "#3d4852",
+    "indicatorState": "energized",
+    "indicatorColor": "#f6c343"
+  }
+}

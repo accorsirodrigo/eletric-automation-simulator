@@ -1,0 +1,150 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-do8",
+  "name": "Módulo de expansão 8 DO 24 Vcc (transistor)",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 8 saídas digitais a transistor 24 Vcc tipo fonte (PNP). A alimentação das saídas entra em L+.",
+  "terminals": [
+    {
+      "id": "L+",
+      "role": "signal",
+      "description": "Alimentação das saídas — +24 V que as saídas fornecem quando ligadas.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "Q0",
+      "role": "signal",
+      "description": "Saída digital Q0 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.111,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q1",
+      "role": "signal",
+      "description": "Saída digital Q1 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.222,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q2",
+      "role": "signal",
+      "description": "Saída digital Q2 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q3",
+      "role": "signal",
+      "description": "Saída digital Q3 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.444,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q4",
+      "role": "signal",
+      "description": "Saída digital Q4 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.556,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q5",
+      "role": "signal",
+      "description": "Saída digital Q5 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q6",
+      "role": "signal",
+      "description": "Saída digital Q6 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.778,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "Q7",
+      "role": "signal",
+      "description": "Saída digital Q7 — Fornece o potencial de L+ quando o bit do programa é verdadeiro e a CPU está em RUN.",
+      "position": {
+        "x": 0.889,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "outputSupply": "L+",
+      "digitalOutputs": [
+        {
+          "terminal": "Q0",
+          "address": "Q0"
+        },
+        {
+          "terminal": "Q1",
+          "address": "Q1"
+        },
+        {
+          "terminal": "Q2",
+          "address": "Q2"
+        },
+        {
+          "terminal": "Q3",
+          "address": "Q3"
+        },
+        {
+          "terminal": "Q4",
+          "address": "Q4"
+        },
+        {
+          "terminal": "Q5",
+          "address": "Q5"
+        },
+        {
+          "terminal": "Q6",
+          "address": "Q6"
+        },
+        {
+          "terminal": "Q7",
+          "address": "Q7"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

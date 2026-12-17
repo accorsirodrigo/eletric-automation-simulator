@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "analog-meter-v",
+  "name": "Indicador analógico 0–10 V",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "P",
+  "description": "Indicador de painel para sinal 0–10 V. Mostra o valor recebido em SIG/COM; '—' sem sinal válido.",
+  "terminals": [
+    {
+      "id": "SIG",
+      "role": "signal",
+      "description": "Sinal — Entrada 0–10 V; ligue numa saída analógica.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "COM",
+      "role": "signal",
+      "description": "Comum — Referência do sinal; ligue ao comum (M) da saída analógica.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "value",
+      "type": "number",
+      "default": 0,
+      "label": "Leitura (V)"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "analog-meter",
+      "signal": "voltage",
+      "terminals": [
+        "SIG",
+        "COM"
+      ],
+      "state": "value",
+      "min": 0,
+      "max": 10,
+      "unit": "V"
+    }
+  ],
+  "appearance": {
+    "widthMm": 48,
+    "heightMm": 48,
+    "mount": "panel-door",
+    "bodyColor": "#37474f"
+  }
+}

@@ -1,0 +1,20 @@
+export * from './ir';
+export { compileLadder } from './ladder';
+export { compileSt } from './st';
+export { PlcRuntime, compileProgram, type PlcMemorySnapshot } from './runtime';
+
+import type { PlcRuntimeBehavior } from '@quadrolab/core';
+import type { PlcAddressSpace } from './ir';
+
+/** Espaço de endereços a partir do behavior plc-runtime do manifesto. */
+export function addressSpaceOf(b: PlcRuntimeBehavior): PlcAddressSpace {
+  return {
+    inputs: b.digitalInputs.map((x) => x.address),
+    outputs: b.digitalOutputs.map((x) => x.address),
+    analog: (b.analogInputs ?? []).map((x) => x.address),
+    memory: Array.from({ length: b.memoryBits }, (_, i) => `M${i}`),
+    timers: Array.from({ length: b.timers }, (_, i) => `T${i}`),
+    words: Array.from({ length: b.memoryWords ?? 0 }, (_, i) => `MW${i}`),
+    analogOut: (b.analogOutputs ?? []).map((x) => x.address),
+  };
+}

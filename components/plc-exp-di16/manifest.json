@@ -1,0 +1,244 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-di16",
+  "name": "Módulo de expansão 16 DI 24 Vcc",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 16 entradas digitais 24 Vcc (tipo PNP/sink) para o barramento do CLP.",
+  "terminals": [
+    {
+      "id": "I0",
+      "role": "signal",
+      "description": "Entrada digital I0 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.111,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I1",
+      "role": "signal",
+      "description": "Entrada digital I1 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.222,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I2",
+      "role": "signal",
+      "description": "Entrada digital I2 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I3",
+      "role": "signal",
+      "description": "Entrada digital I3 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.444,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I4",
+      "role": "signal",
+      "description": "Entrada digital I4 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.556,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I5",
+      "role": "signal",
+      "description": "Entrada digital I5 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I6",
+      "role": "signal",
+      "description": "Entrada digital I6 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.778,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I7",
+      "role": "signal",
+      "description": "Entrada digital I7 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.889,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "I8",
+      "role": "signal",
+      "description": "Entrada digital I8 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.111,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I9",
+      "role": "signal",
+      "description": "Entrada digital I9 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.222,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I10",
+      "role": "signal",
+      "description": "Entrada digital I10 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I11",
+      "role": "signal",
+      "description": "Entrada digital I11 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.444,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I12",
+      "role": "signal",
+      "description": "Entrada digital I12 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.556,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I13",
+      "role": "signal",
+      "description": "Entrada digital I13 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I14",
+      "role": "signal",
+      "description": "Entrada digital I14 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.778,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "I15",
+      "role": "signal",
+      "description": "Entrada digital I15 — Lê 1 com +24 V da fonte cujo 0 V é o M da CPU.",
+      "position": {
+        "x": 0.889,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "digitalInputs": [
+        {
+          "terminal": "I0",
+          "address": "I0"
+        },
+        {
+          "terminal": "I1",
+          "address": "I1"
+        },
+        {
+          "terminal": "I2",
+          "address": "I2"
+        },
+        {
+          "terminal": "I3",
+          "address": "I3"
+        },
+        {
+          "terminal": "I4",
+          "address": "I4"
+        },
+        {
+          "terminal": "I5",
+          "address": "I5"
+        },
+        {
+          "terminal": "I6",
+          "address": "I6"
+        },
+        {
+          "terminal": "I7",
+          "address": "I7"
+        },
+        {
+          "terminal": "I8",
+          "address": "I8"
+        },
+        {
+          "terminal": "I9",
+          "address": "I9"
+        },
+        {
+          "terminal": "I10",
+          "address": "I10"
+        },
+        {
+          "terminal": "I11",
+          "address": "I11"
+        },
+        {
+          "terminal": "I12",
+          "address": "I12"
+        },
+        {
+          "terminal": "I13",
+          "address": "I13"
+        },
+        {
+          "terminal": "I14",
+          "address": "I14"
+        },
+        {
+          "terminal": "I15",
+          "address": "I15"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 70,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

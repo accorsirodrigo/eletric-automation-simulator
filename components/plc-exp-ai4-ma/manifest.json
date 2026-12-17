@@ -1,0 +1,104 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "plc-exp-ai4-ma",
+  "name": "Módulo de expansão 4 AI 4–20 mA",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SM",
+  "description": "Módulo de 4 entradas analógicas 4–20 mA. O programa lê o valor em mA.",
+  "terminals": [
+    {
+      "id": "AI0",
+      "role": "signal",
+      "description": "Entrada analógica AI0 — Sinal 4–20 mA; o comum do transmissor vai no M da CPU.",
+      "position": {
+        "x": 0.2,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AI1",
+      "role": "signal",
+      "description": "Entrada analógica AI1 — Sinal 4–20 mA; o comum do transmissor vai no M da CPU.",
+      "position": {
+        "x": 0.4,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AI2",
+      "role": "signal",
+      "description": "Entrada analógica AI2 — Sinal 4–20 mA; o comum do transmissor vai no M da CPU.",
+      "position": {
+        "x": 0.6,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AI3",
+      "role": "signal",
+      "description": "Entrada analógica AI3 — Sinal 4–20 mA; o comum do transmissor vai no M da CPU.",
+      "position": {
+        "x": 0.8,
+        "y": 0.08
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Barramento OK"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "plc-expansion",
+      "poweredState": "powered",
+      "analogInputs": [
+        {
+          "terminal": "AI0",
+          "address": "AI0",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        },
+        {
+          "terminal": "AI1",
+          "address": "AI1",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        },
+        {
+          "terminal": "AI2",
+          "address": "AI2",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        },
+        {
+          "terminal": "AI3",
+          "address": "AI3",
+          "signal": "current",
+          "min": 4,
+          "max": 20,
+          "unit": "mA"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 100,
+    "mount": "din-rail",
+    "bodyColor": "#263238",
+    "indicatorState": "powered",
+    "indicatorColor": "#38c172"
+  }
+}

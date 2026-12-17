@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "power-supply-24vdc",
+  "name": "Fonte 24 Vcc",
+  "version": "1.0.0",
+  "category": "Alimentação",
+  "prefix": "G",
+  "description": "Fonte virtual de alimentação do circuito de comando em corrente contínua.",
+  "terminals": [
+    {
+      "id": "L+",
+      "role": "power",
+      "description": "Positivo — Potencial fixo +24 V durante a simulação.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "M",
+      "role": "power",
+      "description": "Retorno / referência — Potencial de referência de 0 V.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "power-source",
+      "positive": "L+",
+      "negative": "M",
+      "voltage": 24,
+      "kind": "dc"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 90,
+    "mount": "din-rail",
+    "bodyColor": "#9aa3ad"
+  }
+}

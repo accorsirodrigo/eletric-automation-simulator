@@ -1,0 +1,73 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "motor-3ph",
+  "name": "Motor trifásico",
+  "version": "1.0.0",
+  "category": "Cargas",
+  "prefix": "M",
+  "description": "Motor trifásico virtual. Indica funcionamento ao receber três potenciais de fase distintos.",
+  "terminals": [
+    {
+      "id": "U",
+      "role": "load",
+      "description": "Fase do motor U — Primeira entrada de fase.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "V",
+      "role": "load",
+      "description": "Fase do motor V — Segunda entrada de fase.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "W",
+      "role": "load",
+      "description": "Fase do motor W — Terceira entrada de fase.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "running",
+      "type": "boolean",
+      "default": false,
+      "label": "Em funcionamento"
+    },
+    {
+      "id": "reverse",
+      "type": "boolean",
+      "default": false,
+      "label": "Sentido reverso"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "three-phase-load",
+      "terminals": [
+        "U",
+        "V",
+        "W"
+      ],
+      "state": "running",
+      "reverseState": "reverse"
+    }
+  ],
+  "appearance": {
+    "widthMm": 120,
+    "heightMm": 120,
+    "mount": "free",
+    "bodyColor": "#546e7a",
+    "indicatorState": "running",
+    "indicatorColor": "#38c172"
+  }
+}

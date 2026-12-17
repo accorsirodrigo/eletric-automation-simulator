@@ -1,0 +1,168 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "thermal-overload-relay",
+  "name": "Relé térmico de sobrecarga",
+  "version": "1.0.0",
+  "category": "Proteção",
+  "prefix": "FR",
+  "description": "Relé térmico virtual. Simula a abertura dos polos e a alteração dos contatos auxiliares por disparo manual.",
+  "terminals": [
+    {
+      "id": "1",
+      "role": "contact",
+      "description": "Polo 1 — 1: entrada; 2: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.167,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "3",
+      "role": "contact",
+      "description": "Polo 2 — 3: entrada; 4: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "5",
+      "role": "contact",
+      "description": "Polo 3 — 5: entrada; 6: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "95",
+      "role": "contact",
+      "description": "Contato NF — Fechado em estado normal; abre ao disparar.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "97",
+      "role": "contact",
+      "description": "Contato NA — Aberto em estado normal; fecha ao disparar.",
+      "position": {
+        "x": 0.833,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "2",
+      "role": "contact",
+      "description": "Polo 1 — 1: entrada; 2: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.167,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "4",
+      "role": "contact",
+      "description": "Polo 2 — 3: entrada; 4: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "6",
+      "role": "contact",
+      "description": "Polo 3 — 5: entrada; 6: saída. Conduz em estado normal.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "96",
+      "role": "contact",
+      "description": "Contato NF — Fechado em estado normal; abre ao disparar.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "98",
+      "role": "contact",
+      "description": "Contato NA — Aberto em estado normal; fecha ao disparar.",
+      "position": {
+        "x": 0.833,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "tripped",
+      "type": "boolean",
+      "default": false,
+      "label": "TRIP",
+      "control": {
+        "kind": "toggle"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "1",
+        "2"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "tripped"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "3",
+        "4"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "tripped"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "5",
+        "6"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "tripped"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "95",
+        "96"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "tripped"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "97",
+        "98"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "tripped"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 70,
+    "mount": "din-rail",
+    "bodyColor": "#b0bec5",
+    "indicatorState": "tripped",
+    "indicatorColor": "#e3342f"
+  }
+}

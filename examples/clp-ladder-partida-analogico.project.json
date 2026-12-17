@@ -1,0 +1,322 @@
+{
+  "formatVersion": 1,
+  "name": "CLP (Ladder) · partida com selo e alarme analógico",
+  "components": [
+    {
+      "id": "PS1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 35,
+        "y": 70
+      }
+    },
+    {
+      "id": "S0",
+      "type": "pushbutton-nc",
+      "position": {
+        "x": 180,
+        "y": 70
+      }
+    },
+    {
+      "id": "S1",
+      "type": "pushbutton-no",
+      "position": {
+        "x": 310,
+        "y": 70
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 480,
+        "y": 280
+      },
+      "program": {
+        "language": "ladder",
+        "rungs": [
+          {
+            "comment": "Retenção: parar e ligar",
+            "branches": [
+              [
+                {
+                  "kind": "no",
+                  "address": "I0"
+                },
+                {
+                  "kind": "no",
+                  "address": "I1"
+                }
+              ],
+              [
+                {
+                  "kind": "no",
+                  "address": "I0"
+                },
+                {
+                  "kind": "no",
+                  "address": "Q0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "coil",
+              "address": "Q0"
+            }
+          },
+          {
+            "comment": "Alarme: tensão igual ou acima de 7 V",
+            "branches": [
+              [
+                {
+                  "kind": "compare",
+                  "address": "AI0",
+                  "op": ">=",
+                  "value": 7
+                }
+              ]
+            ],
+            "output": {
+              "kind": "coil",
+              "address": "Q1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "K1",
+      "type": "relay-24vdc-1no1nc",
+      "position": {
+        "x": 835,
+        "y": 285
+      }
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "position": {
+        "x": 1050,
+        "y": 285
+      }
+    },
+    {
+      "id": "AI-S1",
+      "type": "analog-source-0-10v",
+      "position": {
+        "x": 35,
+        "y": 385
+      },
+      "states": {
+        "value": 5
+      }
+    },
+    {
+      "id": "AI-S2",
+      "type": "analog-source-4-20ma",
+      "position": {
+        "x": 200,
+        "y": 385
+      },
+      "states": {
+        "value": 12
+      }
+    },
+    {
+      "id": "H2",
+      "type": "pilot-lamp-24vdc-green",
+      "position": {
+        "x": 1050,
+        "y": 550
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S0",
+        "terminal": "11"
+      }
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I0"
+      }
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      }
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I1"
+      }
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      }
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "K1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      }
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "AI-S1",
+        "terminal": "SIG"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "AI0"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "AI-S1",
+        "terminal": "COM"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "AI-S2",
+        "terminal": "SIG"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "AI1"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "AI-S2",
+        "terminal": "COM"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q1"
+      },
+      "to": {
+        "component": "H2",
+        "terminal": "X1"
+      }
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "H2",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "emergency-stop-nc",
+  "name": "Botão de emergência NF (com retenção)",
+  "version": "1.0.0",
+  "category": "Comando",
+  "prefix": "SE",
+  "description": "Botão de emergência virtual com retenção. Um toque trava; outro libera.",
+  "terminals": [
+    {
+      "id": "11",
+      "role": "contact",
+      "description": "Contato NF — Fechado quando liberado; abre e permanece aberto quando travado.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "12",
+      "role": "contact",
+      "description": "Contato NF — Fechado quando liberado; abre e permanece aberto quando travado.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "latched",
+      "type": "boolean",
+      "default": false,
+      "label": "Travado",
+      "control": {
+        "kind": "toggle"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "11",
+        "12"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "latched"
+    }
+  ],
+  "appearance": {
+    "widthMm": 40,
+    "heightMm": 40,
+    "mount": "panel-door",
+    "bodyColor": "#f6c343"
+  }
+}

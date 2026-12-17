@@ -1,0 +1,62 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "analog-source-0-10v",
+  "name": "Simulador de sinal 0–10 V",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SV",
+  "description": "Fonte de sinal de tensão ajustável. Representa um transmissor de processo sem modelar sua eletrônica.",
+  "terminals": [
+    {
+      "id": "SIG",
+      "role": "signal",
+      "description": "Sinal 0–10 V — Saída analógica de tensão ajustável pelo controle deslizante.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "COM",
+      "role": "signal",
+      "description": "Comum do sinal — Referência 0 V compartilhada com o CLP virtual.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "value",
+      "type": "number",
+      "default": 5,
+      "label": "Sinal",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1,
+        "unit": "V"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "analog-source",
+      "signal": "voltage",
+      "terminals": [
+        "SIG",
+        "COM"
+      ],
+      "state": "value"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 60,
+    "mount": "free",
+    "bodyColor": "#5c6bc0"
+  }
+}

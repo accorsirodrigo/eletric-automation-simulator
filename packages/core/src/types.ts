@@ -1,0 +1,444 @@
+/**
+ * Contratos centrais do QuadroLab.
+ *
+ * Regra de ouro: a UI e a engine NÃO conhecem tipos de componente ("relé", "contator").
+ * Elas só conhecem manifestos, que descrevem terminais, estados e uma composição de
+ * comportamentos primitivos (behaviors) implementados na engine.
+ */
+
+export const MANIFEST_SCHEMA_VERSION = 1 as const;
+export const PROJECT_FORMAT_VERSION = 1 as const;
+
+/** Terminal (borne) físico do componente. */
+export interface TerminalDef {
+  /** Identificador do borne, ex.: "A1", "13", "L+". Único no componente. */
+  id: string;
+  /** Texto curto exibido na UI (padrão: id). */
+  label?: string;
+  /** Papel do borne — usado só para documentação/ícones na UI. */
+  role?: 'power' | 'coil' | 'contact' | 'load' | 'passthrough' | 'signal';
+  /** Descrição para a ficha ⓘ. */
+  description?: string;
+  /** Posição relativa (0..1) no desenho do componente, usada pela UI genérica. */
+  position?: { x: number; y: number };
+}
+
+/** Variável de estado do componente (botão pressionado, bobina energizada...). */
+export interface StateDef {
+  id: string;
+  type: 'boolean' | 'number';
+  default: boolean | number;
+  label?: string;
+  /**
+   * Como o usuário (ou um mestre Modbus) pode mudar o estado.
+   * Ausente = estado somente leitura, calculado pela engine.
+   */
+  control?: {
+    /**
+     * momentary: botão (volta ao repouso) · toggle: chave mantida (boolean)
+     * selector: posições discretas (number, ver options) · slider: valor contínuo (number)
+     */
+    kind: 'momentary' | 'toggle' | 'selector' | 'slider';
+    /** Posições de uma seletora: value numérico + rótulo (ex.: 0 "0", 1 "I", 2 "II"). */
+    options?: { value: number; label: string }[];
+    min?: number;
+    max?: number;
+    step?: number;
+    unit?: string;
+  };
+}
+
+/** Fonte de alimentação: define potenciais nos bornes positivo/negativo. */
+export interface PowerSourceBehavior {
+  type: 'power-source';
+  positive: string;
+  negative: string;
+  voltage: number;
+  kind: 'dc' | 'ac';
+}
+
+/** Carga (bobina, lâmpada): energiza quando os dois bornes fecham circuito na mesma fonte. */
+export interface LoadBehavior {
+  type: 'load';
+  terminals: [string, string];
+  /** Estado booleano escrito pela engine (ex.: "energized", "lit"). */
+  state: string;
+  /** Se definido, só energiza com fonte desta tensão (gera aviso caso contrário). */
+  ratedVoltage?: number;
+}
+
+/** Fonte trifásica: três potenciais de fase distintos (sequência L1→L2→L3). */
+export interface ThreePhaseSourceBehavior {
+  type: 'three-phase-source';
+  /** Bornes das fases, na ordem da sequência de fases. */
+  phases: [string, string, string];
+  voltage: number;
+  frequency?: number;
+}
+
+/** Carga trifásica (motor): energiza com três fases distintas da mesma fonte. */
+export interface ThreePhaseLoadBehavior {
+  type: 'three-phase-load';
+  /** Bornes U, V, W. */
+  terminals: [string, string, string];
+  /** Estado booleano escrito pela engine (ex.: "running"). */
+  state: string;
+  /** Estado booleano opcional: true quando a sequência está invertida (giro anti-horário). */
+  reverseState?: string;
+}
+
+/**
+ * Contato: conduz entre dois bornes conforme um estado do próprio componente.
+ * - estado boolean: "atuado" = true
+ * - estado number (seletora): "atuado" = estado === activeWhen
+ */
+export interface ContactBehavior {
+  type: 'contact';
+  terminals: [string, string];
+  normallyClosed: boolean;
+  controlledBy: string;
+  activeWhen?: number;
+}
+
+/** Ligação interna fixa entre bornes (borne passante, barramento). */
+export interface BridgeBehavior {
+  type: 'bridge';
+  terminals: string[];
+}
+
+/**
+ * Fonte de sinal analógico (simulador de sensor). O valor vem de um estado numérico
+ * (slider). Não cria potencial elétrico: é lido por entradas analógicas ligadas ao SIG
+ * com o COM na referência do controlador.
+ */
+export interface AnalogSourceBehavior {
+  type: 'analog-source';
+  signal: 'voltage' | 'current';
+  /** [SIG, COM] */
+  terminals: [string, string];
+  /** Estado numérico com o valor do sinal (V ou mA). */
+  state: string;
+}
+
+export interface PlcDigitalIo {
+  terminal: string;
+  /** Endereço no programa, ex.: "I0", "Q3". */
+  address: string;
+}
+
+export interface PlcAnalogInput {
+  terminal: string;
+  /** Endereço no programa, ex.: "AI0". */
+  address: string;
+  signal: 'voltage' | 'current';
+  min: number;
+  max: number;
+  unit: string;
+}
+
+/** Saída analógica: o programa escreve o valor em unidade de engenharia (ex.: V, mA). */
+export interface PlcAnalogOutput {
+  terminal: string;
+  /** Endereço no programa, ex.: "AQ0". */
+  address: string;
+  signal: 'voltage' | 'current';
+  min: number;
+  max: number;
+  unit: string;
+}
+
+/**
+ * Controlador programável. A engine alimenta pelo par supply, lê entradas (+ da mesma
+ * fonte = 1), lê analógicas e, a cada ciclo de varredura, executa o programa da instância.
+ * Saídas digitais do tipo "fonte" (PNP): Q ligado = borne Q conectado ao supply.positive.
+ */
+export interface PlcRuntimeBehavior {
+  type: 'plc-runtime';
+  supply: { positive: string; negative: string; voltage: number };
+  /** Estado boolean calculado: CLP alimentado. */
+  poweredState: string;
+  /** Estado boolean controlável (toggle): RUN (true) / STOP (false). */
+  runState: string;
+  digitalInputs: PlcDigitalIo[];
+  digitalOutputs: PlcDigitalIo[];
+  analogInputs?: PlcAnalogInput[];
+  analogOutputs?: PlcAnalogOutput[];
+  /** Aceita módulos de expansão no barramento (ver plc-expansion). Ausente = sem expansão. */
+  expansion?: { maxModules: number };
+  /** Quantidade de memórias M0..Mn-1. */
+  memoryBits: number;
+  /** Quantidade de words INT16 MW0..MWn-1 (setpoints, valores calculados). */
+  memoryWords?: number;
+  /** Quantidade de temporizadores T0..Tn-1. */
+  timers: number;
+  scanTimeMs: number;
+  languages: PlcLanguage[];
+  /** Mapa Modbus do controlador (endereços base 0). Ausente = CLP não exposto no Modbus. */
+  modbus?: PlcModbusMap;
+}
+
+/**
+ * Onde cada área do CLP aparece no Modbus. Cada campo é o endereço inicial (base 0);
+ * as áreas são contíguas a partir dele, na ordem das listas do manifesto.
+ */
+export interface PlcModbusMap {
+  /** Entradas digitais I → discrete inputs (leitura). */
+  inputs: number;
+  /** Saídas Q → coils (leitura; escrita recusada, o programa é dono das saídas). */
+  outputs: number;
+  /** Memórias M → coils (leitura/escrita). */
+  memory: number;
+  /** Words MW → holding registers INT16 (leitura/escrita). */
+  words: number;
+  /** Analógicas escaladas para inteiro 0..analogRawFullScale → input registers (falha = 32767). */
+  analogRaw: number;
+  /** Analógicas em unidade de engenharia, float32 em 2 registradores → input registers (falha = NaN). */
+  analogFloat: number;
+  /** Tempo decorrido dos temporizadores em ms, UINT32 em 2 registradores → input registers. */
+  timerElapsed: number;
+  /** Fundo de escala do valor bruto (27648 = padrão Siemens S7). */
+  analogRawFullScale: number;
+  /** Saídas analógicas AQ em unidade de engenharia, float32 → input registers (leitura). */
+  analogOutFloat?: number;
+}
+
+/**
+ * Módulo de expansão de I/O. Acopla-se a uma CPU (instância com expansionOf) e estende
+ * as áreas I/Q/AI/AQ dela com endereços contínuos, na ordem dos slots. É alimentado e
+ * comandado pelo barramento da CPU; os endereços do manifesto são locais (I0 = 1º ponto
+ * do módulo). Saídas digitais tipo fonte (PNP): Q ligado conecta outputSupply ao borne.
+ */
+export interface PlcExpansionBehavior {
+  type: 'plc-expansion';
+  /** Estado boolean calculado: módulo acoplado a uma CPU alimentada. */
+  poweredState: string;
+  /** Borne de alimentação das saídas digitais (ex.: "L+"); obrigatório se houver saídas digitais. */
+  outputSupply?: string;
+  /** Borne de referência das saídas analógicas (ex.: "M"); obrigatório se houver saídas analógicas. */
+  analogCommon?: string;
+  digitalInputs?: PlcDigitalIo[];
+  digitalOutputs?: PlcDigitalIo[];
+  analogInputs?: PlcAnalogInput[];
+  analogOutputs?: PlcAnalogOutput[];
+}
+
+/**
+ * Indicador analógico (medidor de painel, entrada de referência de um inversor...): lê o
+ * sinal de uma saída analógica ou simulador ligado em [SIG, COM] e escreve o valor num
+ * estado number calculado (NaN = sem sinal válido).
+ */
+export interface AnalogMeterBehavior {
+  type: 'analog-meter';
+  signal: 'voltage' | 'current';
+  /** [SIG, COM] */
+  terminals: [string, string];
+  /** Estado number calculado com o valor lido. */
+  state: string;
+  min: number;
+  max: number;
+  unit: string;
+}
+
+export type BehaviorDef =
+  | PowerSourceBehavior
+  | AnalogSourceBehavior
+  | PlcRuntimeBehavior
+  | PlcExpansionBehavior
+  | AnalogMeterBehavior
+  | ThreePhaseSourceBehavior
+  | LoadBehavior
+  | ThreePhaseLoadBehavior
+  | ContactBehavior
+  | BridgeBehavior;
+export type BehaviorType = BehaviorDef['type'];
+
+export interface ComponentManifest {
+  schemaVersion: typeof MANIFEST_SCHEMA_VERSION;
+  /** Id estável do tipo, ex.: "relay-24vdc-1no1nc". */
+  id: string;
+  name: string;
+  /** SemVer do manifesto. */
+  version: string;
+  category: string;
+  /** Prefixo de identificação (K, S, H, X, G...). */
+  prefix: string;
+  description?: string;
+  terminals: TerminalDef[];
+  states?: StateDef[];
+  behaviors: BehaviorDef[];
+  /** Dicas visuais para a UI genérica. Nenhuma lógica aqui. */
+  appearance?: {
+    widthMm?: number;
+    heightMm?: number;
+    mount?: 'din-rail' | 'panel-door' | 'free';
+    bodyColor?: string;
+    /** Estado booleano que acende o indicador visual (ex.: "lit"). */
+    indicatorState?: string;
+    indicatorColor?: string;
+    svg?: string;
+  };
+  /** Markdown da ficha ⓘ (ou caminho relativo, ex.: "./docs.md"). */
+  documentation?: string;
+}
+
+/* ------------------------------ Projeto ------------------------------ */
+
+export interface TerminalRef {
+  component: string;
+  terminal: string;
+}
+
+export interface ComponentInstance {
+  /** Tag única no projeto, ex.: "K1". */
+  id: string;
+  /** Id do manifesto. */
+  type: string;
+  label?: string;
+  position?: { x: number; y: number };
+  /** Valores iniciais de estados controláveis (ex.: disjuntor desligado: { "on": false }). */
+  states?: Record<string, boolean | number>;
+  /** Programa do controlador (somente para componentes com behavior plc-runtime). */
+  program?: PlcProgram;
+  /** Módulo de expansão: tag da CPU onde está acoplado (ex.: "PLC1"). */
+  expansionOf?: string;
+  /** Posição no barramento (1 = logo após a CPU). Ausente = ordem no projeto. */
+  slot?: number;
+}
+
+/* ------------------------------ Programas de CLP ------------------------------ */
+
+export type PlcLanguage = 'ladder' | 'st';
+export type CompareOp = '>' | '>=' | '<' | '<=' | '==' | '<>';
+
+/**
+ * Elemento de uma rede Ladder: contato NA/NF de um bit, ou comparação de um valor
+ * numérico (entrada analógica AIx ou word MWx) com uma constante ou outro valor.
+ */
+export type LadderContact =
+  | { kind: 'no' | 'nc'; address: string }
+  | { kind: 'compare'; address: string; op: CompareOp; value: number; against?: string };
+
+export interface LadderOutput {
+  kind: 'coil' | 'set' | 'reset' | 'ton' | 'tof' | 'move';
+  address: string;
+  /** Tempo do temporizador (ms), obrigatório para ton/tof. */
+  presetMs?: number;
+  /** MOVE: copia `source` (AIx/MWx) ou a constante `value` para a word `address` quando a rede é verdadeira. */
+  source?: string;
+  value?: number;
+}
+
+/** Uma rede: OU entre ramos; cada ramo é um E entre contatos em série. */
+export interface LadderRung {
+  comment?: string;
+  branches: LadderContact[][];
+  output: LadderOutput;
+}
+
+export type PlcProgram =
+  | { language: 'ladder'; rungs: LadderRung[] }
+  | { language: 'st'; source: string };
+
+export interface Wire {
+  id: string;
+  from: TerminalRef;
+  to: TerminalRef;
+  color?: string;
+  label?: string;
+}
+
+export type ModbusTable = 'coil' | 'discrete-input' | 'holding-register' | 'input-register';
+
+/** Liga um endereço Modbus a um estado "componente.estado" da simulação. */
+export interface ModbusBinding {
+  table: ModbusTable;
+  address: number;
+  /** Ex.: "S1.pressed", "K1.energized". */
+  ref: string;
+  description?: string;
+}
+
+export interface ModbusConfig {
+  /** Unit ID dos bindings manuais. Padrão: 1 sem CLP; senão o primeiro após os CLPs. */
+  unitId?: number;
+  bindings: ModbusBinding[];
+  /** Unit ID de cada CLP (tag → id). Padrão: 1, 2, 3… na ordem do projeto. */
+  plcUnits?: Record<string, number>;
+  /** Ordem das words em valores de 32 bits (float/uint32). Padrão ABCD (big-endian, mais comum). */
+  wordOrder?: 'ABCD' | 'CDAB';
+}
+
+export interface Project {
+  formatVersion: typeof PROJECT_FORMAT_VERSION;
+  name: string;
+  board?: {
+    widthMm: number;
+    heightMm: number;
+    rails?: { id?: string; x: number; y: number; length: number; orientation: 'h' | 'v' }[];
+  };
+  components: ComponentInstance[];
+  wires: Wire[];
+  modbus?: ModbusConfig;
+  /** Telas de IHM (operação via Modbus). */
+  hmi?: HmiConfig;
+}
+
+/* ------------------------------ IHM ------------------------------ */
+
+export type HmiValueType = 'bool' | 'int16' | 'uint16' | 'float32' | 'uint32';
+
+/** Endereço Modbus lido/escrito por um widget. */
+export interface HmiTag {
+  /** Unit ID; padrão = connection.unitId. */
+  unit?: number;
+  table: ModbusTable;
+  /** Base 0. */
+  address: number;
+  type: HmiValueType;
+  /** Escala linear bruto → engenharia (ex.: 0..27648 → 0..10 bar). */
+  scale?: { rawMin: number; rawMax: number; engMin: number; engMax: number };
+}
+
+export type HmiWidgetType = 'button' | 'switch' | 'lamp' | 'value' | 'setpoint' | 'bar' | 'label' | 'alarm';
+
+export interface HmiWidget {
+  id: string;
+  type: HmiWidgetType;
+  /** Posição e tamanho na tela lógica (1024 × 600). */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  tag?: HmiTag;
+  /** value/setpoint/bar: unidade exibida e casas decimais. */
+  unit?: string;
+  decimals?: number;
+  /** bar/setpoint: limites. */
+  min?: number;
+  max?: number;
+  /** lamp/alarm/button: cor quando ativo. */
+  color?: string;
+  /** alarm: mensagem; label: texto. */
+  text?: string;
+  /** alarm com tag numérica: ativo quando valor ≥ threshold (bool: ativo quando verdadeiro). */
+  threshold?: number;
+}
+
+export interface HmiScreen {
+  id: string;
+  title: string;
+  widgets: HmiWidget[];
+}
+
+export interface HmiConfig {
+  connection: {
+    /** Destino Modbus TCP. Padrão: o próprio bridge (127.0.0.1:5020). */
+    host?: string;
+    port?: number;
+    unitId: number;
+    pollMs?: number;
+    wordOrder?: 'ABCD' | 'CDAB';
+  };
+  screens: HmiScreen[];
+}

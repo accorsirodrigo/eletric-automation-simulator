@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "id": "relay-24vdc-4no",
+  "name": "Relé auxiliar 24 Vcc 4NA (variante)",
+  "version": "1.0.0",
+  "category": "Contatores e relés",
+  "prefix": "K",
+  "description": "Relé auxiliar com bobina 24 Vcc, um contato NA e um NF.",
+  "terminals": [
+    {
+      "id": "A1",
+      "role": "coil",
+      "description": "Bobina (+)",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "A2",
+      "role": "coil",
+      "description": "Bobina (−)",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "13",
+      "role": "contact"
+    },
+    {
+      "id": "14",
+      "role": "contact"
+    },
+    {
+      "id": "23",
+      "role": "contact"
+    },
+    {
+      "id": "24",
+      "role": "contact"
+    },
+    {
+      "id": "33",
+      "role": "contact"
+    },
+    {
+      "id": "34",
+      "role": "contact"
+    },
+    {
+      "id": "43",
+      "role": "contact"
+    },
+    {
+      "id": "44",
+      "role": "contact"
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Bobina energizada"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "A1",
+        "A2"
+      ],
+      "state": "energized",
+      "ratedVoltage": 24
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "13",
+        "14"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "23",
+        "24"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "33",
+        "34"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "43",
+        "44"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    }
+  ],
+  "appearance": {
+    "widthMm": 22.5,
+    "heightMm": 75,
+    "mount": "din-rail",
+    "bodyColor": "#3d4852",
+    "indicatorState": "energized",
+    "indicatorColor": "#f6c343"
+  }
+}

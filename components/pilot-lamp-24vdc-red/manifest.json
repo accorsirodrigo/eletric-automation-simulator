@@ -1,0 +1,57 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "pilot-lamp-24vdc-red",
+  "name": "Sinaleiro vermelho 24 Vcc",
+  "version": "1.0.0",
+  "category": "Sinalização",
+  "prefix": "H",
+  "description": "Sinaleiro de 24 Vcc virtual.",
+  "terminals": [
+    {
+      "id": "X1",
+      "role": "load",
+      "description": "Alimentação positiva — Recebe +24 V para acender o sinaleiro.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "X2",
+      "role": "load",
+      "description": "Retorno — Recebe 0 V para completar o circuito virtual.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "lit",
+      "type": "boolean",
+      "default": false,
+      "label": "Aceso"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "X1",
+        "X2"
+      ],
+      "state": "lit",
+      "ratedVoltage": 24
+    }
+  ],
+  "appearance": {
+    "widthMm": 30,
+    "heightMm": 30,
+    "mount": "panel-door",
+    "bodyColor": "#2d3748",
+    "indicatorState": "lit",
+    "indicatorColor": "#e3342f"
+  }
+}

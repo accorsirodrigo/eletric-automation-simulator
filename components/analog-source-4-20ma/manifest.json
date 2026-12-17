@@ -1,0 +1,62 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "analog-source-4-20ma",
+  "name": "Simulador de sinal 4–20 mA",
+  "version": "1.0.0",
+  "category": "Automação",
+  "prefix": "SI",
+  "description": "Fonte de sinal de corrente ajustável. Representa um transmissor de processo.",
+  "terminals": [
+    {
+      "id": "SIG",
+      "role": "signal",
+      "description": "Sinal 4–20 mA — Saída analógica virtual ajustável pelo controle deslizante.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "COM",
+      "role": "signal",
+      "description": "Comum do sinal — Referência 0 V compartilhada com o CLP virtual.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "value",
+      "type": "number",
+      "default": 12,
+      "label": "Sinal",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 22,
+        "step": 0.1,
+        "unit": "mA"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "analog-source",
+      "signal": "current",
+      "terminals": [
+        "SIG",
+        "COM"
+      ],
+      "state": "value"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 60,
+    "mount": "free",
+    "bodyColor": "#7e57c2"
+  }
+}

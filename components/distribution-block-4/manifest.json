@@ -1,0 +1,65 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "distribution-block-4",
+  "name": "Distribuidor 4 vias",
+  "version": "1.0.0",
+  "category": "Bornes e distribuição",
+  "prefix": "X",
+  "description": "Distribuidor de quatro vias. Todos os seus bornes pertencem ao mesmo ponto elétrico.",
+  "terminals": [
+    {
+      "id": "1",
+      "role": "passthrough",
+      "description": "Conexão comum — Todos são permanentemente interligados; não são polos isolados.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "2",
+      "role": "passthrough",
+      "description": "Conexão comum — Todos são permanentemente interligados; não são polos isolados.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "3",
+      "role": "passthrough",
+      "description": "Conexão comum — Todos são permanentemente interligados; não são polos isolados.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "4",
+      "role": "passthrough",
+      "description": "Conexão comum — Todos são permanentemente interligados; não são polos isolados.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "bridge",
+      "terminals": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 12,
+    "heightMm": 45,
+    "mount": "din-rail",
+    "bodyColor": "#c7c7c7"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "quadrolab",
+  "private": true,
+  "version": "1.0.0-alpha.6",
+  "description": "QuadroLab — prototipagem e simulação de quadros elétricos e automação (local-first)",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @quadrolab/web",
+    "build": "npm run build -w @quadrolab/web",
+    "preview": "npm run preview -w @quadrolab/web",
+    "check": "npm run gen:validator && npm run typecheck && tsx scripts/validate-components.ts && npm run test",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate:components": "npm run gen:validator && tsx scripts/validate-components.ts",
+    "import:v05": "tsx scripts/import-v05.ts",
+    "modbus:demo": "tsx packages/modbus/src/cli.ts run examples/partida-retencao.project.json",
+    "modbus:demo:motor": "tsx packages/modbus/src/cli.ts run examples/partida-direta-trifasica.project.json",
+    "gen:validator": "tsx scripts/gen-validator.ts",
+    "bridge": "tsx packages/modbus/src/cli.ts bridge",
+    "modbus": "tsx packages/modbus/src/cli.ts",
+    "modbus:demo:clp": "tsx packages/modbus/src/cli.ts run examples/clp-st-partida-alarme.project.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "ajv": "^8.17.1",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

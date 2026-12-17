@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "toggle-switch-no",
+  "name": "Chave liga/desliga NA (mantida)",
+  "version": "1.0.0",
+  "category": "Comando",
+  "prefix": "SA",
+  "description": "Chave de comando mantida. Alterna entre ligado e desligado a cada acionamento.",
+  "terminals": [
+    {
+      "id": "13",
+      "role": "contact",
+      "description": "Contato NA mantido — Aberto em OFF; fechado em ON.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "14",
+      "role": "contact",
+      "description": "Contato NA mantido — Aberto em OFF; fechado em ON.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "on",
+      "type": "boolean",
+      "default": false,
+      "label": "Ligada",
+      "control": {
+        "kind": "toggle"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "13",
+        "14"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "on"
+    }
+  ],
+  "appearance": {
+    "widthMm": 30,
+    "heightMm": 30,
+    "mount": "panel-door",
+    "bodyColor": "#455a64"
+  }
+}

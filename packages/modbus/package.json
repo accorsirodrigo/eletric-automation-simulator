@@ -1,0 +1,19 @@
+{
+  "name": "@quadrolab/modbus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Modbus TCP: mapa de endere\u00e7os e modelo vivo (port\u00e1veis) + servidor TCP e bridge WebSocket (Node).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "dependencies": {
+    "@quadrolab/core": "*",
+    "@quadrolab/engine": "*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.12"
+  }
+}

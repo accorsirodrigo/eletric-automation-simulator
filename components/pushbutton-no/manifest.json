@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "pushbutton-no",
+  "name": "Botão pulsador NA",
+  "version": "1.0.0",
+  "category": "Comando",
+  "prefix": "S",
+  "description": "Botão momentâneo normalmente aberto. Retorna ao estado de repouso quando solto.",
+  "terminals": [
+    {
+      "id": "13",
+      "role": "contact",
+      "description": "Contato NA — Aberto em repouso; fecha enquanto o botão é pressionado.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "14",
+      "role": "contact",
+      "description": "Contato NA — Aberto em repouso; fecha enquanto o botão é pressionado.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "pressed",
+      "type": "boolean",
+      "default": false,
+      "label": "Pressionado",
+      "control": {
+        "kind": "momentary"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "13",
+        "14"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "pressed"
+    }
+  ],
+  "appearance": {
+    "widthMm": 30,
+    "heightMm": 30,
+    "mount": "panel-door",
+    "bodyColor": "#1f9d55"
+  }
+}

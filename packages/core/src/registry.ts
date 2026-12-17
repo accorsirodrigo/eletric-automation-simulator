@@ -1,0 +1,232 @@
+// Validador pré-compilado do JSON Schema (scripts/gen-validator.ts): sem eval em runtime.
+import validateSchema from './generated/manifest-validator.js';
+import type { ComponentManifest } from './types';
+
+export class ManifestValidationError extends Error {
+  constructor(
+    public readonly manifestId: string,
+    public readonly issues: string[],
+  ) {
+    super(`Manifesto inválido "${manifestId}":\n - ${issues.join('\n - ')}`);
+    this.name = 'ManifestValidationError';
+  }
+}
+
+/** Valida estrutura (JSON Schema) e semântica (referências internas). Retorna lista de problemas. */
+export function validateManifest(input: unknown): string[] {
+  if (!validateSchema(input)) {
+    return (validateSchema.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message ?? ''}`.trim());
+  }
+  const m = input as ComponentManifest;
+  const issues: string[] = [];
+  const terminalIds = new Set<string>();
+  for (const t of m.terminals) {
+    if (terminalIds.has(t.id)) issues.push(`terminal duplicado "${t.id}"`);
+    terminalIds.add(t.id);
+  }
+  const states = new Map((m.states ?? []).map((s) => [s.id, s]));
+  if (states.size !== (m.states ?? []).length) issues.push('estado duplicado');
+  for (const s of m.states ?? []) {
+    if (typeof s.default !== s.type) issues.push(`estado "${s.id}": default não é ${s.type}`);
+    const kind = s.control?.kind;
+    if ((kind === 'momentary' || kind === 'toggle') && s.type !== 'boolean') issues.push(`estado "${s.id}": ${kind} exige boolean`);
+    if ((kind === 'selector' || kind === 'slider') && s.type !== 'number') issues.push(`estado "${s.id}": ${kind} exige number`);
+    if (kind === 'selector') {
+      const values = (s.control?.options ?? []).map((o) => o.value);
+      if (values.length < 2) issues.push(`estado "${s.id}": selector exige options (>= 2)`);
+      if (!values.includes(s.default as number)) issues.push(`estado "${s.id}": default não está em options`);
+      if (new Set(values).size !== values.length) issues.push(`estado "${s.id}": options com valores repetidos`);
+    }
+  }
+
+  const needTerminal = (where: string, id: string) => {
+    if (!terminalIds.has(id)) issues.push(`${where}: terminal "${id}" não existe`);
+  };
+  const needBoolState = (where: string, id: string) => {
+    const s = states.get(id);
+    if (!s) issues.push(`${where}: estado "${id}" não existe`);
+    else if (s.type !== 'boolean') issues.push(`${where}: estado "${id}" precisa ser boolean`);
+  };
+
+  const writtenStates = new Set<string>();
+  const needEngineState = (where: string, id: string) => {
+    needBoolState(where, id);
+    if (states.get(id)?.control) issues.push(`${where}: estado "${id}" é escrito pela engine e não pode ter control`);
+    if (writtenStates.has(id)) issues.push(`${where}: estado "${id}" escrito por mais de uma carga`);
+    writtenStates.add(id);
+  };
+  const needNumberEngineState = (where: string, id: string) => {
+    const s = states.get(id);
+    if (!s) issues.push(`${where}: estado "${id}" não existe`);
+    else if (s.type !== 'number') issues.push(`${where}: estado "${id}" precisa ser number`);
+    else if (s.control) issues.push(`${where}: estado "${id}" é escrito pela engine e não pode ter control`);
+    if (writtenStates.has(id)) issues.push(`${where}: estado "${id}" escrito por mais de uma carga`);
+    writtenStates.add(id);
+  };
+  const checkIo = (
+    where: string,
+    b: { digitalInputs?: { terminal: string; address: string }[]; digitalOutputs?: { terminal: string; address: string }[]; analogInputs?: { terminal: string; address: string; min: number; max: number }[]; analogOutputs?: { terminal: string; address: string; min: number; max: number }[] },
+  ) => {
+    const io = [...(b.digitalInputs ?? []), ...(b.digitalOutputs ?? []), ...(b.analogInputs ?? []), ...(b.analogOutputs ?? [])];
+    io.forEach((x) => needTerminal(where, x.terminal));
+    distinct(where, io.map((x) => x.terminal));
+    const addrs = io.map((x) => x.address);
+    if (new Set(addrs).size !== addrs.length) issues.push(`${where}: endereços repetidos`);
+    (b.digitalInputs ?? []).forEach((x) => /^I\d+$/.test(x.address) || issues.push(`${where}: entrada "${x.address}" deve ser I<n>`));
+    (b.digitalOutputs ?? []).forEach((x) => /^Q\d+$/.test(x.address) || issues.push(`${where}: saída "${x.address}" deve ser Q<n>`));
+    [...(b.analogInputs ?? []), ...(b.analogOutputs ?? [])].forEach((x) => x.min < x.max || issues.push(`${where}: ${x.address} com faixa inválida`));
+  };
+  const distinct = (where: string, ts: string[]) => {
+    if (new Set(ts).size !== ts.length) issues.push(`${where}: bornes repetidos`);
+  };
+  m.behaviors.forEach((b, i) => {
+    const where = `behaviors[${i}] (${b.type})`;
+    switch (b.type) {
+      case 'power-source':
+        needTerminal(where, b.positive);
+        needTerminal(where, b.negative);
+        if (b.positive === b.negative) issues.push(`${where}: positivo e negativo iguais`);
+        break;
+      case 'three-phase-source':
+        b.phases.forEach((t) => needTerminal(where, t));
+        distinct(where, b.phases);
+        break;
+      case 'load':
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        needEngineState(where, b.state);
+        break;
+      case 'three-phase-load':
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        needEngineState(where, b.state);
+        if (b.reverseState) needEngineState(where, b.reverseState);
+        break;
+      case 'contact': {
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        const s = states.get(b.controlledBy);
+        if (!s) issues.push(`${where}: estado "${b.controlledBy}" não existe`);
+        else if (s.type === 'boolean' && b.activeWhen !== undefined) issues.push(`${where}: activeWhen só vale para estado number`);
+        else if (s.type === 'number') {
+          if (b.activeWhen === undefined) issues.push(`${where}: estado "${b.controlledBy}" é number, informe activeWhen`);
+          else if (s.control?.options && !s.control.options.some((o) => o.value === b.activeWhen)) {
+            issues.push(`${where}: activeWhen ${b.activeWhen} não é uma posição de "${b.controlledBy}"`);
+          }
+        }
+        break;
+      }
+      case 'bridge':
+        b.terminals.forEach((t) => needTerminal(where, t));
+        break;
+      case 'analog-source': {
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        const s = states.get(b.state);
+        if (!s) issues.push(`${where}: estado "${b.state}" não existe`);
+        else if (s.type !== 'number' || !s.control) issues.push(`${where}: estado "${b.state}" precisa ser number com control`);
+        break;
+      }
+      case 'plc-expansion': {
+        needEngineState(where, b.poweredState);
+        checkIo(where, b);
+        if ((b.digitalOutputs ?? []).length) {
+          if (!b.outputSupply) issues.push(`${where}: outputSupply obrigatório com saídas digitais`);
+          else needTerminal(where, b.outputSupply);
+        }
+        if ((b.analogOutputs ?? []).length) {
+          if (!b.analogCommon) issues.push(`${where}: analogCommon obrigatório com saídas analógicas`);
+          else needTerminal(where, b.analogCommon);
+        }
+        const n = ['digitalInputs', 'digitalOutputs', 'analogInputs', 'analogOutputs'].reduce((k, f) => k + ((b as unknown as Record<string, unknown[]>)[f]?.length ?? 0), 0);
+        if (!n) issues.push(`${where}: módulo sem pontos de I/O`);
+        if (m.behaviors.some((x) => x.type === 'plc-runtime')) issues.push(`${where}: um componente não pode ser CPU e módulo`);
+        break;
+      }
+      case 'analog-meter':
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        needNumberEngineState(where, b.state);
+        if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
+        break;
+      case 'plc-runtime': {
+        needTerminal(where, b.supply.positive);
+        needTerminal(where, b.supply.negative);
+        needEngineState(where, b.poweredState);
+        const run = states.get(b.runState);
+        if (!run) issues.push(`${where}: estado "${b.runState}" não existe`);
+        else if (run.type !== 'boolean' || run.control?.kind !== 'toggle') issues.push(`${where}: runState precisa ser boolean toggle`);
+        checkIo(where, b);
+        if (b.expansion && (!Number.isInteger(b.expansion.maxModules) || b.expansion.maxModules < 1)) issues.push(`${where}: expansion.maxModules inválido`);
+        if (m.behaviors.filter((x) => x.type === 'plc-runtime').length > 1) issues.push(`${where}: só um plc-runtime por componente`);
+        if (b.modbus) {
+          const mb = b.modbus;
+          const nAi = (b.analogInputs ?? []).length;
+          const ranges: [string, string, number, number][] = [
+            ['coil', 'saídas Q', mb.outputs, b.digitalOutputs.length],
+            ['coil', 'memórias M', mb.memory, b.memoryBits],
+            ['discrete-input', 'entradas I', mb.inputs, b.digitalInputs.length],
+            ['holding-register', 'words MW', mb.words, b.memoryWords ?? 0],
+            ['input-register', 'analógicas (bruto)', mb.analogRaw, nAi],
+            ['input-register', 'analógicas (float)', mb.analogFloat, nAi * 2],
+            ['input-register', 'temporizadores (ms)', mb.timerElapsed, b.timers * 2],
+            ['input-register', 'saídas analógicas (float)', mb.analogOutFloat ?? 0, mb.analogOutFloat === undefined ? 0 : (b.analogOutputs ?? []).length * 2],
+          ];
+          if ((b.analogOutputs ?? []).length && mb.analogOutFloat === undefined) issues.push(`${where}: modbus.analogOutFloat obrigatório com saídas analógicas`);
+          for (const [i, a] of ranges.entries()) {
+            if (a[2] + a[3] > 65536) issues.push(`${where}: modbus ${a[1]} passa de 65535`);
+            for (const c of ranges.slice(i + 1)) {
+              if (a[0] === c[0] && a[3] > 0 && c[3] > 0 && a[2] < c[2] + c[3] && c[2] < a[2] + a[3]) {
+                issues.push(`${where}: modbus ${a[1]} e ${c[1]} se sobrepõem (${a[0]})`);
+              }
+            }
+          }
+        }
+        break;
+      }
+    }
+  });
+  if (m.appearance?.indicatorState && !states.has(m.appearance.indicatorState)) {
+    issues.push(`appearance.indicatorState "${m.appearance.indicatorState}" não existe`);
+  }
+  return issues;
+}
+
+/**
+ * Registro de tipos de componente. Aceita manifestos em tempo de execução —
+ * é assim que uma variante nova entra no sistema sem recompilar a UI.
+ */
+export class ComponentRegistry {
+  private readonly manifests = new Map<string, ComponentManifest>();
+
+  register(input: unknown): ComponentManifest {
+    const id = (input as { id?: unknown })?.id;
+    const issues = validateManifest(input);
+    if (issues.length) throw new ManifestValidationError(typeof id === 'string' ? id : '?', issues);
+    const m = structuredClone(input) as ComponentManifest;
+    const existing = this.manifests.get(m.id);
+    if (existing && existing.version === m.version && JSON.stringify(existing) !== JSON.stringify(m)) {
+      throw new ManifestValidationError(m.id, [`versão ${m.version} já registrada com conteúdo diferente; incremente a versão`]);
+    }
+    this.manifests.set(m.id, Object.freeze(m));
+    return m;
+  }
+
+  registerAll(inputs: unknown[]): void {
+    inputs.forEach((m) => this.register(m));
+  }
+
+  get(id: string): ComponentManifest {
+    const m = this.manifests.get(id);
+    if (!m) throw new Error(`Tipo de componente não registrado: "${id}"`);
+    return m;
+  }
+
+  has(id: string): boolean {
+    return this.manifests.has(id);
+  }
+
+  list(): ComponentManifest[] {
+    return [...this.manifests.values()].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+  }
+}

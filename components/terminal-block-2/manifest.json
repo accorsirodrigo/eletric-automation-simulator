@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "terminal-block-2",
+  "name": "Borne de passagem",
+  "version": "1.0.0",
+  "category": "Bornes e distribuição",
+  "prefix": "X",
+  "description": "Borne de passagem. Une permanentemente dois pontos elétricos virtuais.",
+  "terminals": [
+    {
+      "id": "1",
+      "role": "passthrough",
+      "description": "Passagem comum — Os dois bornes ficam sempre interligados.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "2",
+      "role": "passthrough",
+      "description": "Passagem comum — Os dois bornes ficam sempre interligados.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "bridge",
+      "terminals": [
+        "1",
+        "2"
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 6.2,
+    "heightMm": 45,
+    "mount": "din-rail",
+    "bodyColor": "#c7c7c7"
+  }
+}

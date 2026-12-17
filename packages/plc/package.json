@@ -1,0 +1,13 @@
+{
+  "name": "@quadrolab/plc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runtime de CLP: representação intermediária comum, compiladores Ladder e Structured Text, ciclo de varredura. Sem DOM, sem Node.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@quadrolab/core": "*"
+  }
+}

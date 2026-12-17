@@ -1,0 +1,14 @@
+{
+  "name": "@quadrolab/hmi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "IHM: codificação de tags Modbus, planejamento de polling e gerador de telas. Sem DOM, sem Node.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@quadrolab/core": "*",
+    "@quadrolab/modbus": "*"
+  }
+}

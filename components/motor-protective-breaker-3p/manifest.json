@@ -1,0 +1,112 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "motor-protective-breaker-3p",
+  "name": "Disjuntor motor 3P",
+  "version": "1.0.0",
+  "category": "Proteção",
+  "prefix": "QM",
+  "description": "Disjuntor motor virtual com três polos e comando manual.",
+  "terminals": [
+    {
+      "id": "1",
+      "role": "contact",
+      "description": "Polo 1 — 1: entrada; 2: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "3",
+      "role": "contact",
+      "description": "Polo 2 — 3: entrada; 4: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "5",
+      "role": "contact",
+      "description": "Polo 3 — 5: entrada; 6: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "2",
+      "role": "contact",
+      "description": "Polo 1 — 1: entrada; 2: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "4",
+      "role": "contact",
+      "description": "Polo 2 — 3: entrada; 4: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "6",
+      "role": "contact",
+      "description": "Polo 3 — 5: entrada; 6: saída. Fechado em ON e aberto em OFF.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "on",
+      "type": "boolean",
+      "default": true,
+      "label": "Ligado",
+      "control": {
+        "kind": "toggle"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "contact",
+      "terminals": [
+        "1",
+        "2"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "on"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "3",
+        "4"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "on"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "5",
+        "6"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "on"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 90,
+    "mount": "din-rail",
+    "bodyColor": "#cfd8dc"
+  }
+}

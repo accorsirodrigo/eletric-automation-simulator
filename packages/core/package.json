@@ -1,0 +1,11 @@
+{
+  "name": "@quadrolab/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Contratos, schema de manifesto, registro de componentes e formato de projeto. Sem depend\u00eancia de UI.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  }
+}
