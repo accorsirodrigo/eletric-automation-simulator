@@ -114,6 +114,7 @@ export const componentManifestSchema = {
               max: { type: 'number' },
               step: { type: 'number' },
               unit: { type: 'string' },
+              text: { type: 'string', maxLength: 24 },
             },
           },
         },

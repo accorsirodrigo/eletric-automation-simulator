@@ -45,6 +45,8 @@ export interface StateDef {
     max?: number;
     step?: number;
     unit?: string;
+    /** Texto do botão (momentary/toggle) na face, ex.: "RESET". Ausente = texto padrão. */
+    text?: string;
   };
 }
 

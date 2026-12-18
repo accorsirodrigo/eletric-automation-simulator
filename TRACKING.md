@@ -70,8 +70,7 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 2. **`relay-module-5v-1ch`:** decidir os 70 mA no IN.
 3. **Desempenho em celular:** abrir um projeto com Arduino num celular de entrada e ver o "simulando · X s"
    acompanhar o relógio (meta ≥ 0,5×).
-4. Ideias anotadas: rótulo do botão RESET na face (hoje aparece "Pressionar", texto genérico de momentary);
-   Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
+4. Ideias anotadas: Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
 
 ### Pendências / dúvidas em aberto
 
@@ -91,6 +90,8 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: `control.text` opcional (schema/tipos/Device) para o texto do botão; `arduino-uno` 1.0.1
+  com RESET rotulado. Branch `feat/f7-1-exemplos`.
 - 2026-12-18 — Claude: PR #22 mergeado (`ccd7bec`), deploy do GitHub Pages ok. O `package-lock.json` precisou
   das dependências de workspace novas (`@quadrolab/mcu` no engine e no web) — sem isso o `npm ci` falha.
 - 2026-12-18 — Claude: A5 pronto e docs do A6. Web: protocolo/worker/useSimulation com `firmware`/`serial` e

@@ -172,6 +172,10 @@
               },
               "unit": {
                 "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 24
               }
             }
           }
