@@ -1,0 +1,4 @@
+# Arquivos gerados por script (gen:validator, validate:components) são escritos com LF.
+# Forçar LF no checkout evita falso "validador gerado desatualizado" no Windows com core.autocrlf=true.
+packages/core/src/generated/** text eol=lf
+schemas/*.json text eol=lf
