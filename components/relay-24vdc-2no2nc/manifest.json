@@ -1,0 +1,121 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "relay-24vdc-2no2nc",
+  "name": "Relé auxiliar 24 Vcc 2NA+2NF",
+  "version": "1.0.0",
+  "category": "Contatores e relés",
+  "prefix": "K",
+  "description": "Relé auxiliar independente, com uma bobina virtual de 24 Vcc e quatro contatos auxiliares (2 NA + 2 NF).",
+  "terminals": [
+    {
+      "id": "13",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": { "x": 0.1667, "y": 0.08 }
+    },
+    {
+      "id": "21",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": { "x": 0.3333, "y": 0.08 }
+    },
+    {
+      "id": "31",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": { "x": 0.5, "y": 0.08 }
+    },
+    {
+      "id": "43",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": { "x": 0.6667, "y": 0.08 }
+    },
+    {
+      "id": "A1",
+      "role": "coil",
+      "description": "Positivo da bobina — Entrada de +24 V para energizar a bobina.",
+      "position": { "x": 0.8333, "y": 0.08 }
+    },
+    {
+      "id": "14",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": { "x": 0.1667, "y": 0.92 }
+    },
+    {
+      "id": "22",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": { "x": 0.3333, "y": 0.92 }
+    },
+    {
+      "id": "32",
+      "role": "contact",
+      "description": "Contato auxiliar NF — Fechado com a bobina desenergizada; abre quando energizada.",
+      "position": { "x": 0.5, "y": 0.92 }
+    },
+    {
+      "id": "44",
+      "role": "contact",
+      "description": "Contato auxiliar NA — Aberto com a bobina desenergizada; fecha quando energizada.",
+      "position": { "x": 0.6667, "y": 0.92 }
+    },
+    {
+      "id": "A2",
+      "role": "coil",
+      "description": "Retorno da bobina — Retorno 0 V; junto com A1 permite energizar a bobina.",
+      "position": { "x": 0.8333, "y": 0.92 }
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Bobina energizada"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": ["A1", "A2"],
+      "state": "energized",
+      "ratedVoltage": 24
+    },
+    {
+      "type": "contact",
+      "terminals": ["13", "14"],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": ["21", "22"],
+      "normallyClosed": true,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": ["31", "32"],
+      "normallyClosed": true,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": ["43", "44"],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    }
+  ],
+  "appearance": {
+    "widthMm": 22.5,
+    "heightMm": 75,
+    "mount": "din-rail",
+    "bodyColor": "#3d4852",
+    "indicatorState": "energized",
+    "indicatorColor": "#f6c343"
+  },
+  "schematic": { "load": "coil" }
+}

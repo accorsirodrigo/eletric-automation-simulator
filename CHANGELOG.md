@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+### Componentes
+
+- `relay-24vdc-2no2nc`: relé auxiliar 24 Vcc com 2 contatos NA (13/14, 43/44) e 2 NF (21/22, 31/32), bobina A1/A2 com `ratedVoltage: 24`.
+
 ### Skill para criar componentes
 
 - `.claude/skills/novo-componente`: skill do Claude Code que entrevista o usuário (descrição, aplicação e tensão primeiro; depois bornes, acionamento e indicação) e cria `manifest.json` + `docs.md` de componentes físicos só com behaviors existentes. Recusa CLP, relé programável, Arduino, temporizadores e o que exigir código novo.
