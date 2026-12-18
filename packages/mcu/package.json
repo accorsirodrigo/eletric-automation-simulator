@@ -1,0 +1,13 @@
+{
+  "name": "@quadrolab/mcu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Microcontroladores emulados (ATmega328P / Arduino Uno via avr8js): Intel HEX validado, pinos, ADC, PWM e serial em tempo virtual. Sem DOM, sem Node.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "avr8js": "0.21.1"
+  }
+}

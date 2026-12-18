@@ -19,11 +19,11 @@
 - [x] **A0.1** Branch `feat/f7-1-arduino`, este arquivo, ponteiros `GEMINI.md`/`CLAUDE.md`.
 - [x] **A0.2** ADR 0011 "Firmware como dado em emulador isolado" (princípio 2 do AGENTS.md,
       limite 32 KB, validação Intel HEX, orçamento de ciclos, determinismo) + nota no AGENTS.md.
-- [ ] **A1** Fixtures de firmware: `.ino` + `.hex` versionados em `packages/mcu/fixtures/`
+- [ ] **A1** ⚠️ BLOQUEADO (ver Pendências) — Fixtures de firmware: `.ino` + `.hex` versionados em `packages/mcu/fixtures/`
       (blink, botão com pull-up → LED, analogRead → PWM, eco serial, saída ativa em nível baixo).
       Script de build `packages/mcu/fixtures/build.sh` (avr-gcc + ArduinoCore-avr baixados do GitHub;
       ver "Ambiente"). Os `.hex` ficam commitados: só precisa do toolchain quem mudar um `.ino`.
-- [ ] **A2** Pacote `@quadrolab/mcu` (dep. `avr8js` MIT): parser/validador Intel HEX; classe do
+- [x] **A2** Pacote `@quadrolab/mcu` (dep. `avr8js` MIT): parser/validador Intel HEX; classe do
       ATmega328P (CPU 16 MHz, portas B/C/D, timers 0/1/2, ADC, USART); API de pinos (direção,
       nível, pull-up), `run(ms)`, serial in/out; testes com as fixtures; spike de desempenho
       (meta ≥ 0,5× tempo real em celular de entrada → medir MHz efetivos em Node).
@@ -62,14 +62,24 @@
 
 ### Próximo passo
 
-A1 — toolchain (avr-gcc + ArduinoCore-avr do GitHub) e fixtures `.ino`/`.hex` em `packages/mcu/fixtures/`.
+A3 — core: behavior `mcu` (types.ts, schema.ts, validador gerado, regras no registry),
+`ComponentInstance.firmware`, componente `components/arduino-uno`. Enquanto A1 está bloqueado, os testes
+usam programas AVR montados por `packages/mcu/test/asm.ts` (montador mínimo, sem toolchain).
 
 ### Pendências / dúvidas em aberto
 
-- (nenhuma ainda)
+- **A1 bloqueado:** baixar e executar o avr-gcc (binário de terceiros) na VM foi barrado pelo auto mode
+  do app Claude. Opções: (a) o usuário compila os `.ino` de `packages/mcu/fixtures/` na Arduino IDE
+  (*Sketch → Exportar binário compilado*) e salva os `.hex` ao lado; (b) o usuário autoriza rodar o
+  toolchain na VM; (c) outro agente com toolchain local gera. Aguardando decisão do usuário.
+- **Montagem da pasta na VM:** um arquivo de teste saiu com conteúdo duplicado depois de regravações
+  seguidas. Para regravar um arquivo inteiro: `rm` e depois criar (`cat > arquivo`). Confira com `grep -c`.
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: A2 pronto. `packages/mcu` (ihex.ts, atmega328p.ts, uno.ts) com 9 testes (HEX, pisca,
+  pull-up, serial, ADC, PWM 25 %, reset). Spike: `npx tsx scripts/bench-mcu.ts 3000` → 183 MHz efetivos,
+  11,5× tempo real em Node (PC do usuário). `npm run check`: 20 arquivos, 213 testes.
 - 2026-12-18 — Claude: ADR 0011 escrito; exceção registrada no princípio 2 do AGENTS.md.
 - 2026-12-18 — Claude: branch criada, TRACKING.md, ambiente da VM preparado (ver "Ambiente").
 
