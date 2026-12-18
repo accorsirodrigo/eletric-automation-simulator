@@ -13,7 +13,8 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 |---|---|
 | Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
 | Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
-| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, memórias REAL (MD, float32), analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| Processos simulados | Tanque (bomba/válvula on-off ou válvula proporcional 4–20 mA, chaves de nível, transmissor 4–20 mA, transbordo/vazio) e forno (resistência por SSR ou 0–10 V, termostato, transmissor 0–300 °C), integrados no tempo virtual para fechar malhas PID na bancada (exemplos `processo-tanque-pid-nivel` e `processo-forno-pid`). Ver [docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md#processos-simulados) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
 | Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
@@ -54,6 +55,7 @@ Mapa padrão do CLP (Unit 1, endereços base 0):
 | Saídas Q | coils 0+ (só leitura) |
 | Memórias M (comandos do SCADA) | coils 100+ |
 | Words MW (setpoints) | holding registers 0+ |
+| Memórias REAL MD (setpoints/ganhos com decimais) | holding registers 100+ (float32, leitura/escrita) |
 | AI | input registers 0+ (bruto 0–27648) e 100+ (float32) |
 | Tempo decorrido dos temporizadores | input registers 200+ (uint32 ms) |
 | AQ | input registers 300+ (float32) |

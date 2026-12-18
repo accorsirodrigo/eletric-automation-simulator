@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+### Processos simulados e REAL em memória (F6)
+
+- **Behaviors novos na engine** (genéricos, por manifesto): `process` (integrador ou 1ª ordem, integrado em subpassos fixos de 50 ms do tempo virtual, determinístico com `advance` fracionado), `analog-transmitter` (estado number → 0–10 V / 4–20 mA) e `threshold` (estado number → boolean com histerese; limiar fixo ou ajustável). Ver ADR 0007.
+- **Componentes novos** (categoria Processos): `process-tank-pump-24vdc` (bomba e válvula de saída 24 Vcc, consumo ajustável), `process-tank-valve-4-20ma` (válvula de entrada proporcional 4–20 mA) e `process-oven-24vdc` (resistência por SSR 24 Vcc ou 0–10 V, termostato reversível ajustável). Todos com chaves/transmissor e face genérica com barra, limiares e estados.
+- **CLP: memórias REAL `MD0..MD15`** (`memoryReals` no manifesto) em ST e Ladder (MOVE, matemática, LIMIT, SCALE, comparação, operandos e saída do PID), no monitor do Inspector e no Modbus como float32 em holding registers 100–131 (40101–40132), leitura/escrita. `plc-generic-4di4do` 1.3.0. Programas existentes não mudam.
+- Valor inicial do processo (nível, temperatura) pode ser definido por instância (`"states": { "level": 30 }`).
+- **Exemplos** `processo-tanque-pid-nivel` (Ladder, PID de nível com SP/Kp/Ti em MD) e `processo-forno-pid` (ST, PID 0–10 V ou liga/desliga com histerese).
+- Registry passa a verificar sobreposição também das áreas Modbus de contadores, PID e MD.
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**

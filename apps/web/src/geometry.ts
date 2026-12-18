@@ -40,7 +40,7 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
 
   const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0, hasProcess ? 190 : 0);
   // processo: barra + chaves de estado + indicadores + sliders
-  const h = isPlc ? 172 : hasProcess ? 150 + meters * 22 + sliders * 40 : hasSlider ? 128 : 118;
+  const h = isPlc ? 172 : hasProcess ? 160 + meters * 22 + sliders * 40 : hasSlider ? 128 : 118;
 
   const row = (list: TerminalDef[], side: 'top' | 'bottom'): TerminalPoint[] => {
     const span = (list.length - 1) * TERMINAL_SPACING;

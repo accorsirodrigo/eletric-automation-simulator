@@ -21,6 +21,7 @@ Antes de começar, leia `AGENTS.md` e `docs/COMPONENT-SDK.md`. As receitas pront
 - **Motores trifásicos:** usam `three-phase-load`, com sentido de giro.
 - **Sensores digitais simples** (indutivo/capacitivo/fotoelétrico PNP, boia, pressostato, termostato on/off): o "detectando" vira um estado `toggle`/`momentary` que fecha um `contact` entre o + e a saída.
 - **Transmissores e indicadores analógicos** 0–10 V / 4–20 mA: usam `analog-source` (slider) e `analog-meter`.
+- **Processos simulados** (tanque, forno, vaso de pressão): `process` (integrador ou 1ª ordem) com entradas vindas de `load`/`analog-meter`/slider do próprio componente, `analog-transmitter` para o sinal e `threshold` + `contact` para chaves de nível/termostato. Veja os `components/process-*` e a seção "Processos simulados" do SDK.
 
 **Não dá. Recuse com educação e explique o motivo:**
 - **CLP, relé programável (LOGO!, Zelio…), Arduino, ESP32, módulos de CLP:** exigem programa e runtime. O CLP genérico já existe e é especial; esta skill não usa `plc-runtime` nem `plc-expansion`.

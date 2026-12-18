@@ -485,7 +485,7 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 }
 
 /* processo simulado (face genérica do behavior process) */
-.process-face { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.process-face { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }
 .process-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: #94a3b8; }
 .process-head b { font-size: 15px; color: #e2e8f0; font-variant-numeric: tabular-nums; }
 .process-head small { font-size: 10px; color: #94a3b8; }
