@@ -109,3 +109,7 @@ FC03  unit 1  addr 0    qty 16  → MW0..MW15
 FC05  unit 1  addr 100  FF00    → M0 = 1 (comando)
 FC06  unit 1  addr 1    0x01F4  → MW1 = 500 (setpoint)
 ```
+
+## Exemplo de cliente em Rust
+
+`clients/rust-scada` é um SCADA mínimo em Rust (egui + tokio-modbus) que lê I, Q, M e as analógicas do mapa acima, mostra sinaleiros e escreve memórias M. Útil como ponto de partida para um software próprio e para conferir o mapa. Veja o README da pasta (`cargo run --release -- 127.0.0.1 5020 1`).

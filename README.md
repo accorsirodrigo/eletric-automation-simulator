@@ -34,7 +34,7 @@ npm run modbus -- run <projeto.json> [--host 0.0.0.0]
 npm run import:v05 -- quadro-lab-projeto.json   # converte projeto salvo no protótipo 0.5
 ```
 
-Mapa padrão do CLP (Unit 1): I → discrete inputs 0+, Q → coils 0+, M → coils 100+, MW → holding 0+, AI → input 0+ (0–27648) e 100+ (float32). Detalhes em [docs/MODBUS.md](docs/MODBUS.md). IHM em janela separada: [docs/HMI.md](docs/HMI.md). Módulos de expansão (DI/DO/AI/AQ): [docs/PLC.md](docs/PLC.md#módulos-de-expansão).
+Mapa padrão do CLP (Unit 1): I → discrete inputs 0+, Q → coils 0+, M → coils 100+, MW → holding 0+, AI → input 0+ (0–27648) e 100+ (float32). Detalhes em [docs/MODBUS.md](docs/MODBUS.md). IHM em janela separada: [docs/HMI.md](docs/HMI.md). Módulos de expansão (DI/DO/AI/AQ): [docs/PLC.md](docs/PLC.md#módulos-de-expansão). Exemplo de SCADA em Rust: [clients/rust-scada](clients/rust-scada).
 
 ## Estrutura
 
