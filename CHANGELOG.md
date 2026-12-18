@@ -1,5 +1,16 @@
 # Changelog
 
+## Não publicado — Blocos Ladder: TP, contadores, bordas, matemática, SCALE e PID
+
+- **Temporizadores:** TP (pulso) além de TON/TOF; PT por constante ou word (`"presetMs": "MW3"`, `PT := MW3`); `T0.ET` legível em comparações, MOVE e blocos.
+- **Contadores** C0..C7 (`counters` no manifesto): CTU, CTD e CTUD com contagem por borda, R/LD, PV por constante ou MW, `C0.CV` legível; no ST `C0(CU := .., R := .., PV := ..)`, `.Q/.QU/.QD/.CV`.
+- **Bordas:** contatos P/N no Ladder; `R_TRIG`/`F_TRIG` no ST.
+- **Matemática e conversão** com EN: ADD, SUB, MUL, DIV (divisão por zero não escreve), LIMIT e SCALE (ex.: 4–20 mA → 0–100 %, limitado por padrão), gravando em MW ou AQ. No ST: `MIN`, `MAX`, `LIMIT`, `ABS`, `SCALE`.
+- **PID** (PID0..PID1, `pidLoops`): SP/PV/ganhos por constante ou endereço, saída AQ/MW com limites, Ti/Td em s, amostragem em tempo virtual, anti-windup, manual sem degrau, ação direta/reversa; no ST `PID0(..., OUT => AQ0)` e `PID0.OUT`.
+- **Editor Ladder** redesenhado: rede desenhada com trilho, contatos e bloco; toque abre o painel de propriedades (sem hover); paleta de blocos por grupo; erros na própria rede; monitoração ao vivo (contatos que conduzem, ET, CV, estado do PID). Monitor do CLP mostra contadores e malhas PID.
+- **Modbus:** CV dos contadores em IR 400.. (INT16) e SP/PV/saída dos PID em IR 500.. (float32).
+- CLP genérico 1.2.0; exemplo `clp-ladder-pid-nivel`; ADR 0006. *Converter Ladder → ST* cobre todos os blocos (agora em `@quadrolab/plc`).
+
 ## Não lançado — Exportar esquema elétrico (F5.3)
 
 - **Esquema elétrico em SVG** gerado do quadro montado (generateSchematicSvg em @quadrolab/core), com botões **Esquema** (SVG) e **PDF** (impressão A3) na barra:
