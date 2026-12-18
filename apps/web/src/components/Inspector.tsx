@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { plcExpansionOf, plcRuntimeOf, type ComponentInstance, type PlcRuntimeBehavior, type PlcSystem, type PlcSystems, type Project } from '@quadrolab/core';
+import { plcExpansionOf, plcRuntimeOf, type ComponentInstance, type PlcRuntimeBehavior, type PlcSystem, type PlcSystems, type Project, type WireRoute } from '@quadrolab/core';
 import type { Fault, StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import { manifestOf, registry } from '../catalog';
 import { WIRE_COLORS } from '../geometry';
-import type { Selection } from './Board';
+import { makeSelection, type Selection } from '../selection';
 
 interface Props {
   project: Project;
@@ -18,6 +18,13 @@ interface Props {
   update(fn: (p: Project) => void): void;
   onRename(from: string, to: string): string | undefined;
   onDelete(): void;
+  onCopy(): void;
+  /** Ausente quando não há nada copiado. */
+  onPaste?: () => void;
+  onDuplicate(): void;
+  onSelect(s: Selection): void;
+  /** Preferência global de desenho dos fios. */
+  wireStyle: WireRoute;
   onInfo(type: string, id?: string): void;
   onProgram(id: string): void;
   onControl(component: string, state: string, value: StateValue): void;
@@ -58,12 +65,43 @@ export function Inspector(p: Props) {
             onChange={(e) => p.update((d) => { d.wires.find((x) => x.id === w.id)!.label = e.target.value || undefined; })}
           />
         </label>
+        <label className="field">
+          <span>Desenho</span>
+          <select
+            disabled={p.running}
+            value={w.route ?? ''}
+            onChange={(e) => p.update((d) => {
+              const x = d.wires.find((x) => x.id === w.id)!;
+              const v = e.target.value as WireRoute | '';
+              if (v) x.route = v;
+              else delete x.route;
+            })}
+          >
+            <option value="">Padrão ({p.wireStyle === 'ortho' ? 'ortogonal' : 'curvo'})</option>
+            <option value="ortho">Ortogonal</option>
+            <option value="curve">Curvo</option>
+          </select>
+        </label>
+        {(w.route ?? p.wireStyle) === 'ortho' && (
+          <div className="field">
+            <span>Rota</span>
+            <p className="muted small">
+              {w.points ? 'Ajustada à mão.' : 'Automática.'} Arraste as alças do fio selecionado na placa para mover um trecho.
+            </p>
+            {w.points && (
+              <button disabled={p.running} onClick={() => p.update((d) => { delete d.wires.find((x) => x.id === w.id)!.points; })}>
+                Refazer rota automática
+              </button>
+            )}
+          </div>
+        )}
         <button className="danger" disabled={p.running} onClick={p.onDelete}>
           Excluir fio
         </button>
       </div>
     );
   }
+  if (sel?.kind === 'multi') return <MultiPanel {...p} components={sel.components} wires={sel.wires} />;
   if (sel?.kind === 'component') {
     const c = p.project.components.find((x) => x.id === sel.id);
     if (!c) return <Overview {...p} />;
@@ -168,6 +206,11 @@ function ComponentPanel(p: Props & { id: string }) {
       <p className="muted small">
         {m.terminals.length} bornes · {wires} fio(s) · {m.id} v{m.version}
       </p>
+      <div className="row gap">
+        <button disabled={p.running} onClick={p.onCopy} title="Copiar (Ctrl+C)">Copiar</button>
+        <button disabled={p.running} onClick={p.onDuplicate} title="Duplicar (Ctrl+D)">Duplicar</button>
+        {p.onPaste && <button disabled={p.running} onClick={p.onPaste} title="Colar (Ctrl+V)">Colar</button>}
+      </div>
       <button className="danger" disabled={p.running} onClick={p.onDelete}>
         Excluir componente
       </button>
@@ -333,6 +376,41 @@ function CpuModules({ system, max }: { system?: PlcSystem; max?: number }) {
   );
 }
 
+function MultiPanel(p: Props & { components: string[]; wires: string[] }) {
+  const { components, wires } = p;
+  return (
+    <div className="inspector">
+      <div className="kicker">Seleção</div>
+      <h3>
+        {components.length} componente(s) · {wires.length} fio(s)
+      </h3>
+      {components.length > 0 && (
+        <div className="chips">
+          {components.map((id) => (
+            <button key={id} className="chip" title="Selecionar só este" onClick={() => p.onSelect({ kind: 'component', id })}>
+              {id}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted small">
+        Arraste um dos selecionados para mover o grupo. Copiar leva os fios entre os componentes copiados; ao colar, as tags são renumeradas.
+      </p>
+      <div className="row gap">
+        <button disabled={p.running || !components.length} onClick={p.onCopy} title="Copiar (Ctrl+C)">Copiar</button>
+        <button disabled={p.running || !components.length} onClick={p.onDuplicate} title="Duplicar (Ctrl+D)">Duplicar</button>
+        {p.onPaste && <button disabled={p.running} onClick={p.onPaste} title="Colar (Ctrl+V)">Colar</button>}
+      </div>
+      {wires.length > 0 && components.length > 0 && (
+        <button onClick={() => p.onSelect(makeSelection(components, []))}>Manter só os componentes</button>
+      )}
+      <button className="danger" disabled={p.running} onClick={p.onDelete}>
+        Excluir selecionados
+      </button>
+    </div>
+  );
+}
+
 function Overview(p: Props) {
   const b = p.project.board ?? { widthMm: 1300, heightMm: 820, rails: [] };
   return (
@@ -358,6 +436,7 @@ function Overview(p: Props) {
         <button disabled={p.running || !(b.rails ?? []).length} onClick={() => p.update((d) => { d.board = { ...b, rails: (b.rails ?? []).slice(0, -1) }; })}>
           − Trilho
         </button>
+        {p.onPaste && <button disabled={p.running} onClick={p.onPaste} title="Colar (Ctrl+V)">Colar</button>}
       </div>
       <p className="muted small">
         {p.project.components.length} componentes · {p.project.wires.length} fios · {(b.rails ?? []).length} trilhos
@@ -381,6 +460,9 @@ function Overview(p: Props) {
           <li>Adicione componentes pela biblioteca e arraste-os na placa.</li>
           <li>Para ligar: toque num borne e depois em outro.</li>
           <li>Selecione um fio ou componente para editar ou excluir (Delete).</li>
+          <li>Vários de uma vez: Shift+arrastar no fundo marca uma área; Ctrl/Shift+clique soma ou remove. No celular, use ⬚ (modo seleção).</li>
+          <li>Copiar/colar/duplicar: Ctrl+C, Ctrl+V, Ctrl+D ou os botões aqui. Tags novas são geradas e os fios entre os copiados vão junto.</li>
+          <li>Fios curvos ou ortogonais: botão ∿/⌐ na placa. No fio ortogonal selecionado, arraste as alças para ajustar a rota.</li>
           <li>▶ Simular: segure os botões, mude chaves e sensores, veja os potenciais.</li>
           <li>Arraste o fundo para mover a vista; roda do mouse ou pinça para zoom.</li>
         </ul>

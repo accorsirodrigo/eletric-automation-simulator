@@ -6,7 +6,7 @@
 | F1 | Engine headless + componentes básicos + teste de partida com selo + variante por manifesto | ✅ |
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
-| F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB, PWA offline, editor Ladder gráfico com monitoração online por contato | ⏳ |
+| F2.1 | Rotas de fio ortogonais ✅, multi-seleção/copiar ✅, IndexedDB, PWA offline, editor Ladder gráfico com monitoração online por contato | 🟡 fios ortogonais e multi-seleção entregues |
 | F3 | Tempo virtual (scheduler): TON/TOF, relé temporizador, disparo térmico por tempo | ⏳ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |

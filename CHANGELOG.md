@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+### Bancada: fios ortogonais, multi-seleção e copiar/colar (F2.1)
+
+- **Fios ortogonais:** segmentos horizontais/verticais estilo diagrama de painel. O fio sai do borne na direção natural e a rota automática evita atravessar os componentes. Botão ∿/⌐ na placa alterna a preferência global (guardada no navegador); cada fio pode forçar curvo ou ortogonal no painel.
+- **Ajuste da rota:** com um fio ortogonal selecionado, arraste as alças dos trechos. Os pontos de dobra ficam no projeto (`wire.points`, opcional) e acompanham quando o grupo é movido; "Refazer rota automática" volta ao automático.
+- **Multi-seleção:** Shift+arrastar no fundo marca uma área; Ctrl/Shift+clique soma ou remove; Ctrl+A seleciona tudo; Esc limpa. No celular, o botão ⬚ liga o modo seleção (arrastar marca a área, tocar soma/remove). Arrastar um dos selecionados move o grupo; Delete exclui todos.
+- **Copiar/colar/duplicar:** Ctrl+C, Ctrl+V, Ctrl+D ou botões no painel. Leva os fios entre os componentes copiados, gera tags novas pelo prefixo (K1 → próximo K livre), desloca a cópia e preserva programa do CLP, estados iniciais, cores e rótulos. Módulo de expansão copiado com a CPU acopla na cópia; sozinho, acopla na mesma CPU se houver vaga.
+- **Formato do projeto:** `Wire.route` (`curve` | `ortho`) e `Wire.points` opcionais, validados em `validateProject`; `formatVersion` continua 1.0 (projetos antigos abrem iguais).
+- Lógica pura em `packages/core` (`wire-route.ts`, `board-edit.ts`) com testes.
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**
