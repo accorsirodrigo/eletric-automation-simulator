@@ -27,7 +27,7 @@
       ATmega328P (CPU 16 MHz, portas B/C/D, timers 0/1/2, ADC, USART); API de pinos (direção,
       nível, pull-up), `run(ms)`, serial in/out; testes com as fixtures; spike de desempenho
       (meta ≥ 0,5× tempo real em celular de entrada → medir MHz efetivos em Node).
-- [ ] **A3** Core: behavior `mcu` (tipos + `schema.ts` + validador gerado), campo
+- [x] **A3** Core: behavior `mcu` (tipos + `schema.ts` + validador gerado), campo
       `ComponentInstance.firmware` (`{ format: 'ihex', name, hex }`), componente
       `components/arduino-uno` (manifest + docs.md). Fonte analógica 0–5 V se fizer falta.
 - [ ] **A4** Engine: MCU no `advance()` (quantum fixo de E/S), modelo elétrico dos pinos
@@ -62,9 +62,11 @@
 
 ### Próximo passo
 
-A3 — core: behavior `mcu` (types.ts, schema.ts, validador gerado, regras no registry),
-`ComponentInstance.firmware`, componente `components/arduino-uno`. Enquanto A1 está bloqueado, os testes
-usam programas AVR montados por `packages/mcu/test/asm.ts` (montador mínimo, sem toolchain).
+A4 — engine (`packages/engine/src/simulation.ts`): criar os controladores MCU no construtor
+(como `this.plcs`), incluí-los no laço de `advance()` como evento de fatia de E/S (quantum fixo, ex. 1 ms,
+na grade absoluta como `PROCESS_STEP_MS`), unir pinos em saída a 5V/GND em `buildNets`, ler entradas/ADC
+das redes, falhas (sobretensão, flutuante, overload por pino), reset/alimentação, `levelState`, API
+pública (`mcuSerialRead/Write`, `mcuPins`, `setFirmware`). Testes com programas de `packages/mcu/test/asm.ts`.
 
 ### Pendências / dúvidas em aberto
 
@@ -77,6 +79,9 @@ usam programas AVR montados por `packages/mcu/test/asm.ts` (montador mínimo, se
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: A3 pronto. `McuBehavior`/`McuPinDef`/`McuFirmware` em types.ts, schema, regras no
+  registry, `firmware` validado no projeto, `components/arduino-uno` (manifest + docs), seção no COMPONENT-SDK.
+  `scripts/vm-qcheck.sh` = cópia do `~/bin/qcheck` (só para a VM). check: 21 arquivos, 216 testes.
 - 2026-12-18 — Claude: A2 pronto. `packages/mcu` (ihex.ts, atmega328p.ts, uno.ts) com 9 testes (HEX, pisca,
   pull-up, serial, ADC, PWM 25 %, reset). Spike: `npx tsx scripts/bench-mcu.ts 3000` → 183 MHz efetivos,
   11,5× tempo real em Node (PC do usuário). `npm run check`: 20 arquivos, 213 testes.
@@ -110,7 +115,8 @@ usam programas AVR montados por `packages/mcu/test/asm.ts` (montador mínimo, se
 - **Na VM Linux do app Claude** (pasta montada em `~/mnt/web-eletric-sim`):
   - os links de workspace do `node_modules` (junctions do Windows) não são legíveis → os testes
     rodam numa cópia espelho: `rsync ... ~/mnt/web-eletric-sim/ ~/qlab/` (sem `node_modules`/`.git`)
-    e `npm ci` em `~/qlab` uma vez; depois `npm run check` lá. Script: `~/bin/qcheck`.
+    e `npm ci` em `~/qlab` uma vez; depois `npm run check` lá. Script: `~/bin/qcheck` (cópia versionada em
+    `scripts/vm-qcheck.sh`): espelha, roda e **traz de volta o validador e o JSON Schema gerados**.
   - foram adicionados à mão `node_modules/@esbuild/linux-x64` e `@rollup/rollup-linux-x64-gnu`
     (não afetam o Windows).
   - `core.autocrlf=true` no `.git/config` local (o checkout é CRLF; o repositório guarda LF).

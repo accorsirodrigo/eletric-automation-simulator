@@ -386,8 +386,53 @@ export interface ThresholdBehavior {
   hysteresis?: number;
 }
 
+/** Pino de microcontrolador ligado a um borne da placa. */
+export interface McuPinDef {
+  /** Borne da placa (ex.: "D13", "A0"). */
+  terminal: string;
+  /** Porta e bit do chip (ATmega328P: B, C ou D; bit 0–7). */
+  port: 'B' | 'C' | 'D';
+  bit: number;
+  /** Canal do ADC quando o pino também é entrada analógica (A0–A5 → 0–5). */
+  adc?: number;
+  /** Estado boolean calculado: pino em saída alta (ou PWM ativo). Ex.: LED "L" da placa no D13. */
+  levelState?: string;
+}
+
+/**
+ * Microcontrolador emulado (F7.1, ADR 0011). O firmware (Intel HEX) vem da instância
+ * (`ComponentInstance.firmware`) e roda num emulador isolado em tempo virtual.
+ * Modelo elétrico lógico dos pinos: saída HIGH une o borne a `supply.positive`, LOW a `supply.negative`;
+ * entrada lê o potencial da rede (pull-up interno sem potencial = 1); ADC lê fontes analógicas de tensão.
+ */
+export interface McuBehavior {
+  type: 'mcu';
+  /** Chip emulado. */
+  chip: 'atmega328p';
+  clockHz: number;
+  /** Alimentação da lógica (ex.: 5V/GND a 5 V). */
+  supply: { positive: string; negative: string; voltage: number };
+  /** Estado boolean calculado: placa alimentada. */
+  poweredState: string;
+  /** Estado boolean momentary (botão RESET): enquanto true, o chip fica em reset. */
+  resetState?: string;
+  pins: McuPinDef[];
+  /** Corrente máxima por pino em saída (mA) para o orçamento de corrente. Ausente = sem limite. */
+  pinMaxCurrentMa?: number;
+}
+
+/** Firmware de uma instância de microcontrolador (dado, nunca executado no host — ADR 0011). */
+export interface McuFirmware {
+  format: 'ihex';
+  /** Nome do arquivo de origem (ex.: "blink.ino.hex"). */
+  name: string;
+  /** Conteúdo Intel HEX. */
+  hex: string;
+}
+
 export type BehaviorDef =
   | PowerSourceBehavior
+  | McuBehavior
   | TimerBehavior
   | ProcessBehavior
   | AnalogTransmitterBehavior
@@ -461,6 +506,8 @@ export interface ComponentInstance {
   states?: Record<string, boolean | number>;
   /** Programa do controlador (somente para componentes com behavior plc-runtime). */
   program?: PlcProgram;
+  /** Firmware do microcontrolador (somente para componentes com behavior mcu). */
+  firmware?: McuFirmware;
   /** Módulo de expansão: tag da CPU onde está acoplado (ex.: "PLC1"). */
   expansionOf?: string;
   /** Posição no barramento (1 = logo após a CPU). Ausente = ordem no projeto. */
