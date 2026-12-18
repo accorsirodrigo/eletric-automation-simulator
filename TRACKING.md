@@ -17,7 +17,7 @@
 ### Plano (marque [x] ao concluir; mantenha a ordem)
 
 - [x] **A0.1** Branch `feat/f7-1-arduino`, este arquivo, ponteiros `GEMINI.md`/`CLAUDE.md`.
-- [ ] **A0.2** ADR 0011 "Firmware como dado em emulador isolado" (princípio 2 do AGENTS.md,
+- [x] **A0.2** ADR 0011 "Firmware como dado em emulador isolado" (princípio 2 do AGENTS.md,
       limite 32 KB, validação Intel HEX, orçamento de ciclos, determinismo) + nota no AGENTS.md.
 - [ ] **A1** Fixtures de firmware: `.ino` + `.hex` versionados em `packages/mcu/fixtures/`
       (blink, botão com pull-up → LED, analogRead → PWM, eco serial, saída ativa em nível baixo).
@@ -62,8 +62,7 @@
 
 ### Próximo passo
 
-A0.2 — escrever `docs/adr/0011-firmware-como-dado-em-emulador.md` e a nota no princípio 2 do AGENTS.md.
-Depois A1 (toolchain + fixtures).
+A1 — toolchain (avr-gcc + ArduinoCore-avr do GitHub) e fixtures `.ino`/`.hex` em `packages/mcu/fixtures/`.
 
 ### Pendências / dúvidas em aberto
 
@@ -71,6 +70,7 @@ Depois A1 (toolchain + fixtures).
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: ADR 0011 escrito; exceção registrada no princípio 2 do AGENTS.md.
 - 2026-12-18 — Claude: branch criada, TRACKING.md, ambiente da VM preparado (ver "Ambiente").
 
 ---
@@ -85,7 +85,7 @@ Depois A1 (toolchain + fixtures).
   regenerado (`npm run gen:validator`).
 - Novo recurso visível/comando → README.md e doc específico **no mesmo PR**; CHANGELOG em
   "Não lançado"; ROADMAP marca ✅/⏳.
-- ADR numerado em `docs/adr/` para decisão arquitetural (próximo livre: **0011**).
+- ADR numerado em `docs/adr/` para decisão arquitetural (próximo livre: **0012**).
 - Não editar `prototype/`. Textos de UI em português, identificadores em inglês.
 - Engine headless e determinística: nada de DOM, `node:*` ou relógio real em `packages/engine`.
 - Identidade dos commits feitos por agente: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit ...`
