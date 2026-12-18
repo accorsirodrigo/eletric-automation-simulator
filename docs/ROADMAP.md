@@ -16,7 +16,8 @@
 | F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em SVG e PDF (impressão); DXF, folha do CLP e multi-folhas pendentes — ver abaixo | 🟡 SVG/PDF entregues |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
-| F7 | Arduino Uno (AVR8js + firmware HEX) | ⏳ |
+| F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ⏳ — ver abaixo | 🟡 manifestos entregues |
+| F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
 | F8 | C#, FBD/SFC, IHM, processos, PWA/Tauri | ⏳ |
 
 ## Entregue: módulo IHM (F5.2) — uso em [HMI.md](HMI.md)
@@ -59,3 +60,29 @@ Desenho inicial:
 - **CPU com I/O configurável** (alternativa simples): parâmetros no projeto (`io: { di: 16, do: 8, ai: 4 }`) dentro dos limites do manifesto, gerando os bornes automaticamente.
 - **Engine e programa**: novos behaviors (`analog-output`, consumidores analógicos como inversor/válvula), ST e Ladder enxergam os novos endereços, `MOVE` para AQ.
 - **Modbus e IHM**: o mapa do CLP cresce com os módulos (faixas contíguas por área), a IHM e o gerador de telas acompanham.
+
+## Arduino e eletrônica de interface (F7)
+
+Pedido: simular Arduino respeitando os limites de potência (GPIO de 5 V; no ATmega328P, ~20 mA recomendados e 40 mA máximo absoluto por pino, 200 mA no VCC), com a eletrônica de interface para o quadro (optoacoplador, relé, driver).
+
+**Entregue (F7.0, só manifestos):** `power-supply-5vdc`, `relay-module-5v-1ch` (ativo em nível alto), `interface-relay-24vdc-1co` (o "DO a relé" que faltava aos CLPs com saída transistor), `optocoupler-24v-to-5v`, `optocoupler-5v-to-24v` e `driver-uln2003`, com o exemplo `eletronica-interface-5v-24v`. A engine já trata 5 V e 24 V como potenciais diferentes (+5 V no +24 V é curto; GND unido ao M é permitido) e recusa carga ligada na tensão errada (`voltage-mismatch`).
+
+Decisões da avaliação (2026-12):
+- **Nada de "Arduino lógico"** (CLP de 5 V renomeado ou subset de C para a IR): engana o aluno e duplica o CLP.
+- **A simulação continua lógica.** A corrente não é calculada; os limites entram como **orçamento declarativo** (consumo por carga × capacidade por saída/fonte) e geram a falha `overload`.
+- **Local-first.** O usuário traz o `.hex` (Arduino IDE → "Exportar binário compilado"). Compilar via `arduino-cli` pelo bridge local seria só um extra opcional.
+
+Pendente na F7.0 (regras na engine, ~1–1,5 semana):
+1. `inputVoltage` em entradas (`plc-runtime` e futuras): hoje uma entrada lê 1 com o + de qualquer fonte CC, então 24 V num pino de 5 V não gera falha.
+2. `load.polarized`: LED e opto com polaridade (hoje inverter A/K também acende).
+3. Orçamento de corrente: `currentMa` nas cargas e `maxCurrentMa` em saídas e fontes, gerando a falha `overload`.
+4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador.
+
+Pré-requisitos da F7.1 (Arduino):
+1. F7.0 completa.
+2. ADR "Firmware como dado em emulador isolado": relação com o princípio 2 do AGENTS.md, limite de 32 KB, orçamento de ciclos por `advance`, validação do Intel HEX.
+3. Spike de desempenho do avr8js no Web Worker num celular de entrada (Blink e PWM), com meta de pelo menos 0,5× o tempo real.
+4. Regras determinísticas: entradas amostradas em quantum fixo (ex.: 0,1 ms), pino flutuante lê 0 com aviso, PWM tratado como valor médio.
+5. Fixtures `.hex` versionadas para testes, com o fonte `.ino` junto.
+
+Fora do escopo inicial: bibliotecas de periféricos (LCD, I²C, sensores), outros microcontroladores (ESP32, RP2040) e Modbus RTU pela serial emulada.

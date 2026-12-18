@@ -61,6 +61,9 @@ Curto-circuito: potenciais de **classes diferentes** na mesma rede (+24 V com 0 
 | Simulador 0–10 V / 4–20 mA | `analog-source` + estado `value` (slider) |
 | Módulo de expansão DI/DO/AI/AQ | `plc-expansion` + estado `powered` (calculado) |
 | Indicador analógico | `analog-meter` + estado `value` (number calculado) |
+| Módulo relé 5 V / relé de interface | `load` (IN–GND 5 V, ou A1–A2 24 V) + contatos COM/NA/NF |
+| Optoacoplador | `load` na entrada (A–K, `ratedVoltage` da entrada) + `contact` C–E na saída |
+| Driver ULN2003 | por canal: `load` (INn–GND 5 V) + `contact` (OUTn–GND), saída em coletor aberto |
 
 ## Regras validadas
 

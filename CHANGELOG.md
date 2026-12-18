@@ -2,6 +2,17 @@
 
 ## Não publicado
 
+### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
+
+- **Componentes novos:**
+  - fonte 5 Vcc;
+  - módulo relé 5 V (1 canal, ativo em nível alto);
+  - relé de interface 24 Vcc slim (1 reversível), o "DO a relé" para saídas transistor do CLP;
+  - optoacopladores 24→5 V e 5→24 V;
+  - driver ULN2003 (7 canais, coletor aberto).
+- **Exemplo** `eletronica-interface-5v-24v`: botão de 5 V → opto → entrada do CLP; Q0 → relé de interface → sinaleiro; chave de 5 V → ULN2003 → sinaleiro de 24 V; chave de 5 V → módulo relé → sinaleiro de 24 V.
+- **Roadmap:** F7 dividida em F7.0 (eletrônica de interface; faltam as regras de sobretensão em entrada, polaridade e orçamento de corrente) e F7.1 (Arduino com avr8js e .hex do usuário), com os pré-requisitos da avaliação.
+
 ### Skill para criar componentes
 
 - `.claude/skills/novo-componente`: skill do Claude Code que entrevista o usuário (descrição, aplicação e tensão primeiro; depois bornes, acionamento e indicação) e cria `manifest.json` + `docs.md` de componentes físicos só com behaviors existentes. Recusa CLP, relé programável, Arduino, temporizadores e o que exigir código novo.

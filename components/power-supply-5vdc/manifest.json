@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "power-supply-5vdc",
+  "name": "Fonte 5 Vcc",
+  "version": "1.0.0",
+  "category": "Alimentação",
+  "prefix": "G",
+  "description": "Fonte de 5 Vcc para lógica e módulos de interface (ex.: USB, regulador 7805).",
+  "terminals": [
+    {
+      "id": "5V",
+      "role": "power",
+      "description": "Positivo — Potencial fixo +5 V durante a simulação.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "GND",
+      "role": "power",
+      "description": "Referência — 0 V. Pode ser unido ao M da fonte de 24 V (referência comum); o +5 V nunca pode encostar no +24 V (curto).",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "power-source",
+      "positive": "5V",
+      "negative": "GND",
+      "voltage": 5,
+      "kind": "dc"
+    }
+  ],
+  "appearance": {
+    "widthMm": 36,
+    "heightMm": 60,
+    "mount": "din-rail",
+    "bodyColor": "#9aa3ad"
+  }
+}
