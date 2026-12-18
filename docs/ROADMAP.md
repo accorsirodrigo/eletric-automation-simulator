@@ -13,7 +13,7 @@
 | F5.5 | **Blocos Ladder/ST**: TP, CTU/CTD/CTUD, bordas P/N (R_TRIG/F_TRIG), ADD/SUB/MUL/DIV/LIMIT/SCALE, PID; editor Ladder por toque com paleta e monitoração online — ver [PLC.md](PLC.md#blocos) | ✅ |
 | F5.1 | Modbus: mapa do CLP por manifesto, Unit IDs, AI bruto/float, MW, bridge WebSocket, painel na UI | ✅ |
 | F5.2 | **IHM**: módulo de telas de operação em janela separada, falando Modbus com o CLP — ver abaixo | ✅ |
-| F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em SVG e PDF (impressão); DXF, folha do CLP e multi-folhas pendentes — ver abaixo | 🟡 SVG/PDF entregues |
+| F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em folhas A3 — SVG, PDF (impressão) e DXF; folha de I/O do CLP; multi-folhas com referências cruzadas — ver abaixo | ✅ |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
 | F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
@@ -31,7 +31,20 @@ Desenho inicial:
 - **Editor visual** das telas na própria interface e polling configurável por tag (Unit ID, tabela, endereço, tipo, ordem de words).
 - **Salvo no projeto** (`project.hmi`), exportável junto do projeto.
 
-## Na fila: exportar esquema elétrico (F5.3)
+## Entregue: exportar esquema elétrico (F5.3)
+
+Decisões:
+- **Folhas A3 paisagem em mm** (420×297), com moldura, faixa de 14 colunas numeradas e carimbo (projeto, título da folha, data, autor, revisão, folha n/N). Ordem: circuitos (potência → comando → auxiliar), folhas de I/O dos CLPs, listas.
+- **Paginação por colunas**: cada circuito começa numa folha nova e é quebrado a cada 14 trilhas, sem partir um elemento de várias colunas (motor). A altura das linhas se ajusta ao número de níveis do circuito.
+- **Referências cruzadas `folha.coluna`** no formato `/2.3`: a bobina lista os contatos que ela comanda (casados por `load.state` ↔ `contact.controlledBy`, então drivers com vários canais funcionam), o contato aponta a bobina, e uma rede que atravessa a quebra termina na borda com `→ 3.1` / `2.14 ←`. Pontos de I/O apontam para a folha do CLP.
+- **Folha do CLP** (uma por CPU, continua em outra folha acima de 26 pontos por lado): rack com CPU e módulos por slot e faixas de endereço; régua de entradas e de saídas com borne (símbolo IEC), endereço global, módulo:borne, bornes ligados na mesma rede, descrição (rótulo ou nome do componente), faixa do sinal analógico e referência ao circuito. Pontos livres aparecem como "reserva".
+- **Um desenho, vários formatos**: o layout gera primitivas (linha, retângulo, círculo, texto) por camada; SVG e DXF só traduzem. Camadas: MOLDURA, BARRAMENTOS, FIOS, SIMBOLOS, TEXTOS, REFERENCIAS, TABELAS.
+- **DXF AutoCAD 2000 (AC1015)**, ASCII, sem biblioteca: R12 seria o mais antigo, mas não declara unidade (`$INSUNITS = 4`, mm, só existe a partir do R2000) nem espessura por entidade. Folhas lado a lado no espaço do modelo, 30 mm entre elas (sem layouts de papel por folha). Texto em Windows-1252 (`$DWGCODEPAGE = ANSI_1252`), setas como `->`. Validado com `ezdxf` (auditoria sem erros) nos exemplos.
+- Elementos com um polo solto (canal livre de driver, contato reserva) não entram no circuito; barramentos diferentes no mesmo nível (24 V e 5 V) ganham linhas próprias.
+
+Ficaram para depois: símbolos declarados no manifesto (hoje há a dica `schematic` + símbolos por behavior), layouts de papel no DXF, lista de bornes por régua física, folha com o programa do CLP e o mapa Modbus, numeração de fios no desenho.
+
+### Desenho original
 
 Pedido: a partir do quadro montado na bancada, gerar o **esquema elétrico** para documentação.
 

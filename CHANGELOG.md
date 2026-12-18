@@ -29,6 +29,18 @@
 - **Bancada:** a face de qualquer componente com `timer` mostra decorrido/ajuste e uma barra de progresso; a altura da face cresce com os controles.
 - **Exemplo** `partida-temporizada-termico`: partida direta com sinaleiro "motor em regime" após 5 s (TON) e sinaleiro de falha térmica (97-98).
 - **Skill `novo-componente`:** agora cria temporizadores TON/TOF e componentes com disparo por tempo; `teste-rapido.ts` aceita passos `"advance": ms`.
+
+### Esquema elétrico: DXF, folha do CLP e várias folhas (F5.3)
+
+- **Folhas A3** (mm) com moldura, colunas numeradas e carimbo (projeto, data, autor, revisão, **folha n/N**). O circuito quebra em folhas de 14 colunas sem partir o motor.
+- **Referências cruzadas `folha.coluna`** (`/2.3`): bobina ↔ contatos casados pelo estado que comanda cada contato (funciona com drivers de vários canais, como o ULN2003); redes que continuam em outra folha terminam com `→ 3.1` / `2.14 ←`; pontos de I/O apontam para a folha do CLP.
+- **Folha de I/O do CLP**: rack (CPU + módulos por slot, faixas de endereço) e régua de entradas e saídas com endereço global, módulo:borne, o que está ligado, descrição, faixa analógica e referência ao circuito; pontos livres como "reserva".
+- **Botão DXF**: AutoCAD 2000 (AC1015), unidades em mm, camadas (MOLDURA, BARRAMENTOS, FIOS, SIMBOLOS, TEXTOS, REFERENCIAS, TABELAS), folhas lado a lado; gerado sem biblioteca a partir do mesmo desenho do SVG.
+- **Esquema** baixa um SVG por folha; **PDF** imprime todas as folhas (uma por página A3).
+- Listas de materiais e de fios em folha própria, continuando com cabeçalho repetido.
+- Correções: elementos com um polo solto (canal livre de driver, contato reserva) não aparecem mais pendurados; barramentos de fontes diferentes no mesmo nível (24 V e 5 V) não se sobrepõem.
+- API do core: `buildSchematicModel` (agora paginado, com `sheets`, `plcs`, `lists`), `buildSchematicDrawing`, `generateSchematicSheetsSvg`, `generateSchematicDxf`, `encodeDxf`; `generateSchematicSvg` continua (todas as folhas num só SVG).
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**

@@ -35,24 +35,44 @@ function safeName(name: string) {
   return name.replace(/[^\p{L}\p{N} _.-]+/gu, '').trim() || 'projeto';
 }
 
-/** Baixa o esquema elétrico como arquivo SVG. */
-export function downloadSvg(name: string, svg: string) {
-  const blob = new Blob([svg], { type: 'image/svg+xml' });
+function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${safeName(name)}.esquema.svg`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Abre o esquema numa janela de impressão (A3 paisagem) — use "Salvar como PDF". Retorna false se o navegador bloqueou a janela. */
-export function printSvg(title: string, svg: string): boolean {
+/**
+ * Baixa o esquema elétrico: um SVG por folha A3 (`<projeto>.esquema-f1.svg`, …). Com várias
+ * folhas, o navegador pode pedir permissão para downloads múltiplos.
+ */
+export function downloadSvgSheets(name: string, sheets: string[]) {
+  sheets.forEach((svg, i) => {
+    const file = sheets.length > 1 ? `${safeName(name)}.esquema-f${i + 1}.svg` : `${safeName(name)}.esquema.svg`;
+    setTimeout(() => downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), file), i * 250);
+  });
+}
+
+/** Baixa o esquema em DXF (bytes em Windows-1252, ver `encodeDxf`). */
+export function downloadDxf(name: string, bytes: Uint8Array) {
+  downloadBlob(new Blob([bytes as BlobPart], { type: 'application/dxf' }), `${safeName(name)}.esquema.dxf`);
+}
+
+/** Abre as folhas numa janela de impressão (A3 paisagem, uma folha por página) — use "Salvar como PDF". Retorna false se o navegador bloqueou a janela. */
+export function printSvgSheets(title: string, sheets: string[]): boolean {
   const w = window.open('', '_blank');
   if (!w) return false;
-  const body = svg.replace(/^<\?xml[^>]*\?>\s*/, '').replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto"');
+  const pages = sheets
+    .map((svg) => `<div class="sheet">${svg.replace(/^<\?xml[^>]*\?>\s*/, '').replace(/ width="420mm" height="297mm"/, '')}</div>`)
+    .join('');
   w.document.write(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')} — esquema</title>` +
-      `<style>@page{size:A3 landscape;margin:10mm}html,body{margin:0;background:#fff}</style></head><body>${body}</body></html>`,
+      '<style>@page{size:A3 landscape;margin:0}html,body{margin:0;background:#fff}' +
+      '.sheet{width:420mm;height:297mm;overflow:hidden;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}' +
+      '.sheet svg{display:block;width:100%;height:100%}</style></head><body>' +
+      pages +
+      '</body></html>',
   );
   w.document.close();
   w.focus();

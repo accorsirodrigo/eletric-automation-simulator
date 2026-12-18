@@ -1,7 +1,9 @@
 /**
- * Esquema elétrico (F5.3): gera o diagrama do quadro montado a partir do projeto + manifestos.
+ * Esquema elétrico (F5.3): gera o modelo do diagrama do quadro montado a partir do projeto +
+ * manifestos. O desenho (folhas A3 em mm) fica em `schematic-sheets.ts` e os formatos de saída
+ * (SVG, DXF) leem esse desenho — nenhum formato é derivado de outro.
  *
- * Portável (sem DOM/Node) e determinístico: mesma entrada → mesmo SVG. Não conhece tipos de
+ * Portável (sem DOM/Node) e determinístico: mesma entrada → mesma saída. Não conhece tipos de
  * componente: os elementos vêm dos behaviors do manifesto (load, contact, three-phase-load,
  * plc-runtime…) e os símbolos são escolhidos pela dica opcional `manifest.schematic`.
  *
@@ -9,6 +11,10 @@
  * distância ao barramento positivo (L+/L1…) → colunas por encadeamento de nets (cada coluna é
  * uma "trilha" vertical entre os barramentos). Desmembrado (IEC 61082): bobina e contatos do
  * mesmo dispositivo aparecem separados, com referência cruzada `folha.coluna`.
+ *
+ * Paginação: cada circuito (potência, comando, auxiliar) começa numa folha nova e é quebrado
+ * em folhas de {@link COLUMNS_PER_SHEET} colunas, sem partir um elemento de várias colunas
+ * (motor). Depois vêm as folhas de I/O de cada CLP e as listas (materiais e fios).
  */
 import { resolvePlcSystems } from './plc-system';
 import type { ComponentManifest, Project } from './types';
@@ -23,9 +29,18 @@ export interface SchematicOptions {
   date?: string;
   revision?: string;
   author?: string;
-  /** Incluir lista de materiais e lista de fios. Padrão: true. */
+  /** Incluir as folhas de lista de materiais e lista de fios. Padrão: true. */
   tables?: boolean;
+  /** Incluir a folha de I/O de cada CLP. Padrão: true. */
+  plcSheets?: boolean;
 }
+
+/** Colunas (trilhas) por folha A3 de circuito. */
+export const COLUMNS_PER_SHEET = 14;
+/** Linhas de I/O por tabela (entradas | saídas) numa folha de CLP. */
+export const PLC_ROWS_PER_SHEET = 26;
+/** Linhas por folha de listas (materiais/fios). */
+export const LIST_LINES_PER_SHEET = 44;
 
 export type SchematicSectionKind = 'power' | 'control' | 'aux';
 type SymbolKind = 'contact' | 'coil' | 'lamp' | 'load' | 'motor' | 'io' | 'signal' | 'meter';
@@ -39,8 +54,12 @@ export interface SchematicElement {
   text?: string;
   nc?: boolean;
   actuator?: string;
-  /** Posição calculada: coluna (0-based) e referência cruzada "folha.coluna" (1-based). */
+  /** Coluna no circuito (0-based, contínua entre folhas). */
   col: number;
+  /** Folha (1-based) e coluna na folha (1-based). */
+  sheet: number;
+  column: number;
+  /** Referência cruzada "folha.coluna". */
   ref: string;
 }
 
@@ -48,11 +67,67 @@ export interface SchematicSection {
   kind: SchematicSectionKind;
   title: string;
   columns: number;
+  /** Folhas ocupadas pelo circuito (números 1-based). */
+  sheets: number[];
   elements: SchematicElement[];
 }
 
+export type SchematicSheetKind = 'circuit' | 'plc' | 'lists';
+
+export interface SchematicSheetInfo {
+  number: number;
+  kind: SchematicSheetKind;
+  title: string;
+}
+
+export interface SchematicPlcPoint {
+  /** Endereço global no programa (I4, Q0, AI1…). */
+  address: string;
+  area: 'I' | 'Q' | 'AI' | 'AQ';
+  /** Componente que tem o borne (CPU ou módulo) e o slot (0 = CPU). */
+  component: string;
+  slot: number;
+  terminal: string;
+  /** Bornes de outros componentes na mesma rede, ex.: "S1:14". Vazio = reserva. */
+  connections: string[];
+  /** Descrição dos componentes ligados (rótulo da instância ou nome do manifesto). */
+  description: string;
+  /** Faixa do sinal (analógicos), ex.: "4–20 mA". */
+  signal?: string;
+  /** Referência cruzada do ponto no circuito ("folha.coluna"), se desenhado. */
+  ref?: string;
+}
+
+export interface SchematicPlcModule {
+  id: string;
+  name: string;
+  slot: number;
+  /** Endereços atribuídos, ex.: "I4–I11". */
+  ranges: string[];
+}
+
+export interface SchematicPlc {
+  cpu: string;
+  name: string;
+  modules: SchematicPlcModule[];
+  inputs: SchematicPlcPoint[];
+  outputs: SchematicPlcPoint[];
+  sheets: number[];
+}
+
+export type SchematicListLine =
+  | { kind: 'title'; text: string }
+  | { kind: 'header'; table: 'bom' | 'wires' }
+  | { kind: 'bom'; qty: number; description: string; tags: string }
+  | { kind: 'wire'; id: string; from: string; to: string; color: string; label: string }
+  | { kind: 'gap' };
+
 export interface SchematicModel {
   sections: SchematicSection[];
+  plcs: SchematicPlc[];
+  /** Linhas das listas, já divididas por folha. */
+  lists: { sheet: number; lines: SchematicListLine[] }[];
+  sheets: SchematicSheetInfo[];
 }
 
 interface Elem {
@@ -63,6 +138,9 @@ interface Elem {
   text?: string;
   nc?: boolean;
   actuator?: string;
+  /** Estado que a carga produz (load.state) / que comanda o contato (contact.controlledBy). */
+  state?: string;
+  ctrl?: string;
   a: string[];
   b: string[];
   require?: string;
@@ -72,6 +150,8 @@ interface Elem {
   cols: number[];
   col: number;
   ref: string;
+  sheet: number;
+  pcol: number;
   section: number;
   yTop: number;
   yBottom: number;
@@ -121,17 +201,20 @@ function build(project: Project, registry: SchematicRegistry) {
   }
   const net = (c: string, t: string) => nets.find(key(c, t));
   const size = new Map<string, number>();
+  const members = new Map<string, { component: string; terminal: string }[]>();
   for (const c of instances) {
     for (const t of registry.get(c.type).terminals) {
       const r = net(c.id, t.id);
       size.set(r, (size.get(r) ?? 0) + 1);
+      members.set(r, [...(members.get(r) ?? []), { component: c.id, terminal: t.id }]);
     }
   }
 
   // endereço do programa de cada ponto de I/O: módulos de expansão usam a numeração
   // contínua da CPU (borne I0 do DI8 no slot 1 → I4), não o endereço local do manifesto
   const globalAddr = new Map<string, string>();
-  for (const sys of resolvePlcSystems(project, registry).systems.values()) {
+  const plc = resolvePlcSystems(project, registry);
+  for (const sys of plc.systems.values()) {
     for (const p of [...sys.digitalInputs, ...sys.digitalOutputs, ...sys.analogInputs, ...sys.analogOutputs]) {
       globalAddr.set(key(p.component, p.local), p.address);
     }
@@ -147,7 +230,7 @@ function build(project: Project, registry: SchematicRegistry) {
     }
   }
   const mk = (e: Partial<Elem> & Pick<Elem, 'device' | 'kind' | 'pins' | 'a' | 'b'>, order: number): void => {
-    elems.push({ order, top: [], bottom: [], cols: [], col: -1, ref: '', section: -1, yTop: 0, yBottom: 0, ...e });
+    elems.push({ order, top: [], bottom: [], cols: [], col: -1, ref: '', sheet: 0, pcol: 0, section: -1, yTop: 0, yBottom: 0, ...e });
   };
 
   instances.forEach((c, ci) => {
@@ -186,6 +269,7 @@ function build(project: Project, registry: SchematicRegistry) {
               device: c.id,
               kind: m.schematic?.load === 'lamp' ? 'lamp' : m.schematic?.load === 'generic' ? 'load' : 'coil',
               pins: `${b.terminals[0]}-${b.terminals[1]}`,
+              state: b.state,
               a: [n(b.terminals[0])],
               b: [n(b.terminals[1])],
             },
@@ -203,6 +287,7 @@ function build(project: Project, registry: SchematicRegistry) {
               pins: `${b.terminals[0]}-${b.terminals[1]}`,
               nc: b.normallyClosed,
               actuator: m.schematic?.actuator,
+              ctrl: b.controlledBy,
               a: [n(b.terminals[0])],
               b: [n(b.terminals[1])],
             },
@@ -241,9 +326,10 @@ function build(project: Project, registry: SchematicRegistry) {
     });
   });
 
-  // só desenha elementos ligados (ponta I/O exige o próprio borne ligado)
+  // só desenha elementos ligados: ponta de I/O exige o próprio borne ligado; os demais, todos os
+  // polos (canal livre de um driver ou contato reserva não entram no esquema)
   const wired = (r: string) => (size.get(r) ?? 0) >= 2;
-  const drawn = elems.filter((e) => (e.require !== undefined ? wired(e.require) : [...e.a, ...e.b].some(wired)));
+  const drawn = elems.filter((e) => (e.require !== undefined ? wired(e.require) : e.a.every(wired) && (e.b.length === 0 || e.b.every(wired))));
   const liveSources = sources.filter((s) => s.rails.some((r) => wired(r.net)));
 
   // seções = componentes conexos de nets
@@ -353,244 +439,198 @@ function build(project: Project, registry: SchematicRegistry) {
     void nameOf;
   });
 
-  // referências cruzadas (folha.coluna, 1-based)
-  for (const s of sectionsOut) for (const e of s.elems) e.ref = `${e.section + 1}.${e.col + 1}`;
-  return { sections: sectionsOut, instances };
+  return { sections: sectionsOut, instances, net, members, plc };
 }
 
-/** Modelo simplificado (útil para testes e para outros formatos, ex.: DXF). */
-export function buildSchematicModel(project: Project, registry: SchematicRegistry): SchematicModel {
-  const { sections } = build(project, registry);
-  return {
-    sections: sections.map((s) => ({
-      kind: s.kind,
-      title: s.title,
-      columns: s.columns,
-      elements: s.elems.map((e) => ({ device: e.device, kind: e.kind, pins: e.pins, text: e.text, nc: e.nc, actuator: e.actuator, col: e.col, ref: e.ref })),
-    })),
-  };
-}
+export type BuiltSchematic = ReturnType<typeof build>;
+export type BuiltSection = BuiltSchematic['sections'][number];
+export type { Elem as BuiltElement, Source as BuiltSource };
 
-/* ------------------------------ SVG ------------------------------ */
+/* ------------------------------ paginação ------------------------------ */
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const CW = 120; // largura da coluna
-const ROW = 110; // distância entre níveis
-const LM = 150; // margem esquerda (rótulo dos barramentos)
-const TOP = 56;
-const INK = '#111';
-
-function text(x: number, y: number, s: string, o: { size?: number; bold?: boolean; anchor?: 'start' | 'middle' | 'end'; fill?: string } = {}) {
-  return `<text x="${x}" y="${y}" font-size="${o.size ?? 11}"${o.bold ? ' font-weight="700"' : ''} text-anchor="${o.anchor ?? 'start'}" fill="${o.fill ?? INK}">${esc(s)}</text>`;
-}
-const line = (x1: number, y1: number, x2: number, y2: number, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
-
-/** Desenha o símbolo vertical centrado em (x, yc), ocupando yc±20 (motor/box: ver abaixo). */
-function symbol(e: Elem, x: number, yc: number, xs: number[]): string {
-  const o: string[] = [];
-  const t = yc - 20;
-  const b = yc + 20;
-  switch (e.kind) {
-    case 'contact': {
-      o.push(line(x, t, x, yc - 12), line(x, yc + 12, x, b));
-      o.push(line(x, yc + 12, x - 10, yc - 12));
-      if (e.nc) o.push(line(x - 10, yc - 12, x, yc - 12));
-      const mx = x - 5;
-      const act = e.actuator;
-      if (act === 'push' || act === 'estop') {
-        o.push(line(mx, yc, mx + 20, yc, 'stroke-dasharray="3 2"'), line(mx + 20, yc - 5, mx + 20, yc + 5));
-        if (act === 'estop') o.push(`<circle cx="${mx + 20}" cy="${yc}" r="5" fill="none"/>`);
-      } else if (act === 'selector' || act === 'switch') {
-        o.push(line(mx, yc, mx + 20, yc, 'stroke-dasharray="3 2"'), line(mx + 20, yc, mx + 20, yc - 6));
-      } else if (act === 'breaker') {
-        o.push(line(x - 14, yc - 16, x - 6, yc - 8), line(x - 14, yc - 8, x - 6, yc - 16));
-      } else if (act === 'thermal') {
-        o.push(`<path d="M ${mx} ${yc} h 14 v 6 h 6" fill="none"/>`);
-      }
-      break;
+/** Faixas de colunas [from, to) por folha, sem partir elementos que ocupam várias colunas. */
+function splitColumns(columns: number, elems: Elem[], perSheet: number): { from: number; to: number }[] {
+  const spans = elems.filter((e) => e.cols.length > 1).map((e) => [Math.min(...e.cols), Math.max(...e.cols)] as const);
+  const out: { from: number; to: number }[] = [];
+  let from = 0;
+  while (from < Math.max(columns, 1)) {
+    let to = Math.min(from + perSheet, columns);
+    if (to < columns) {
+      // recua a quebra até não cortar nenhum elemento
+      let t = to;
+      while (t > from + 1 && spans.some(([a, b]) => a < t && b >= t)) t--;
+      if (!spans.some(([a, b]) => a < t && b >= t)) to = t;
     }
-    case 'coil':
-      o.push(line(x, t, x, yc - 14), line(x, yc + 14, x, b), `<rect x="${x - 13}" y="${yc - 14}" width="26" height="28" fill="#fff"/>`);
-      break;
-    case 'lamp':
-      o.push(line(x, t, x, yc - 13), line(x, yc + 13, x, b), `<circle cx="${x}" cy="${yc}" r="13" fill="#fff"/>`, line(x - 9, yc - 9, x + 9, yc + 9), line(x - 9, yc + 9, x + 9, yc - 9));
-      break;
-    case 'load':
-      o.push(line(x, t, x, yc - 10), line(x, yc + 10, x, b), `<rect x="${x - 8}" y="${yc - 10}" width="16" height="20" fill="#fff"/>`);
-      break;
-    case 'io':
-      o.push(line(x, t, x, yc - 16), line(x, yc + 16, x, b), `<rect x="${x - 22}" y="${yc - 16}" width="44" height="32" fill="#eef3f8" stroke-dasharray="4 2"/>`, text(x, yc + 4, e.text ?? '', { size: 10, anchor: 'middle' }));
-      break;
-    case 'signal':
-    case 'meter':
-      o.push(line(x, t, x, yc - 13), line(x, yc + 13, x, b), `<circle cx="${x}" cy="${yc}" r="13" fill="#fff"/>`, text(x, yc + 4, e.text ?? '', { size: 10, anchor: 'middle' }));
-      break;
-    case 'motor': {
-      const x0 = Math.min(...xs) - 30;
-      const x1 = Math.max(...xs) + 30;
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      o.push(`<rect x="${x0}" y="${yc - 22}" width="${x1 - x0}" height="52" rx="6" fill="#fff"/>`, `<circle cx="${cx}" cy="${yc + 4}" r="20" fill="none"/>`, text(cx, yc + 4, 'M', { size: 13, bold: true, anchor: 'middle' }), text(cx, yc + 17, '3~', { size: 9, anchor: 'middle' }));
-      break;
-    }
+    out.push({ from, to: Math.max(to, from + 1) });
+    from = Math.max(to, from + 1);
   }
-  return o.join('');
+  return out;
 }
 
-export function generateSchematicSvg(project: Project, registry: SchematicRegistry, options: SchematicOptions = {}): string {
-  const { sections, instances } = build(project, registry);
-  const out: string[] = [];
-  const widths = sections.map((s) => LM + s.columns * CW + 40);
-  const width = Math.max(960, ...widths);
-
-  // referências cruzadas por dispositivo (bobina ⇄ contatos)
-  const byDevice = new Map<string, Elem[]>();
-  for (const s of sections) for (const e of s.elems) byDevice.set(e.device, [...(byDevice.get(e.device) ?? []), e]);
-
-  let y = 0;
-  out.push(text(24, 30, `Esquema elétrico — ${project.name}`, { size: 18, bold: true }));
-  y = TOP;
-
-  sections.forEach((s, si) => {
-    const sy = y;
-    const yOf = (level: number) => sy + 40 + level * ROW;
-    const sw = width - 48;
-    out.push(`<g data-section="${si + 1}">`);
-    out.push(`<rect x="24" y="${sy}" width="${sw}" height="${40 + s.maxLevel * ROW + 40}" fill="none" stroke="#999" stroke-width="0.6"/>`);
-    out.push(text(32, sy + 18, `${si + 1}. ${s.title}`, { size: 13, bold: true }));
-    const colX = (c: number) => LM + c * CW + CW / 2;
-    const rightEdge = LM + s.columns * CW;
-
-    // conexões de cada net → x
-    const touches = new Map<string, Set<number>>();
-    const touch = (n: string, x: number) => {
-      if (!touches.has(n)) touches.set(n, new Set());
-      touches.get(n)!.add(x);
-    };
-    for (const e of s.elems) {
-      e.top.forEach((n, k) => touch(n, colX(e.cols[k] ?? e.col)));
-      e.bottom.forEach((n, k) => touch(n, colX(e.cols[k] ?? e.col)));
-    }
-    const railNames = new Map<string, string>();
-    const phaseRails = new Set<string>();
-    for (const src of s.sources) {
-      for (const r of src.rails) {
-        railNames.set(r.net, `${r.name}`);
-        if (src.threePhase) phaseRails.add(r.net);
-      }
-    }
-    out.push(`<g stroke="${INK}" stroke-width="1.2" fill="none" font-family="Arial, sans-serif">`);
-    for (const [n, xsSet] of touches) {
-      const l = s.levels.get(n);
-      if (l === undefined) continue;
-      const xs = [...xsSet].sort((p, q) => p - q);
-      // fases L1/L2/L3 ficam em trilhas separadas: sem barramento comum (evita parecer curto)
-      const isPhase = phaseRails.has(n);
-      if (isPhase) {
-        for (const x of xs) out.push(`<circle cx="${x}" cy="${yOf(l)}" r="3" fill="#fff"/>`, text(x + 6, yOf(l) - 6, railNames.get(n)!, { size: 12, bold: true }));
-        continue;
-      }
-      const isRail = railNames.has(n);
-      const x0 = isRail ? LM - 20 : xs[0]!;
-      const x1 = isRail ? rightEdge : xs[xs.length - 1]!;
-      if (x1 > x0) out.push(line(x0, yOf(l), x1, yOf(l), isRail ? 'stroke-width="2"' : ''));
-      if (xs.length > 1) for (const x of xs) out.push(`<circle cx="${x}" cy="${yOf(l)}" r="2.6" fill="${INK}" stroke="none"/>`);
-    }
-    out.push('</g>');
-    for (const [n, name] of railNames) {
-      if (phaseRails.has(n)) continue;
-      const l = s.levels.get(n)!;
-      const src = s.sources.find((q) => q.rails.some((r) => r.net === n))!;
-      out.push(text(32, yOf(l) - 5, name, { size: 12, bold: true }), text(32, yOf(l) + 12, src.device, { size: 9, fill: '#555' }));
-    }
-
-    // elementos
-    out.push(`<g stroke="${INK}" stroke-width="1.2" fill="none" font-family="Arial, sans-serif">`);
-    for (const e of s.elems) {
-      const xs = e.cols.map(colX);
-      const x = xs.reduce((a, c) => a + c, 0) / xs.length;
-      const y0 = yOf(e.yTop);
-      const y1 = e.bottom.length ? yOf(e.yBottom) : y0 + ROW;
-      const yc = e.kind === 'motor' ? y0 + 62 : (y0 + y1) / 2;
-      if (e.kind === 'motor') {
-        for (const px of xs) out.push(line(px, y0, px, yc - 22));
-      } else {
-        out.push(line(x, y0, x, yc - 20), line(x, yc + 20, x, y1));
-      }
-      out.push(symbol(e, x, yc, xs));
-      const lx = e.kind === 'motor' ? Math.max(...xs) + 36 : x + 24;
-      const tag = e.kind === 'io' ? e.device : e.device;
-      out.push(text(lx, yc - 18, tag, { size: 11, bold: true }));
-      out.push(text(lx, yc - 7, e.kind === 'io' ? `${e.pins}` : e.kind === 'motor' ? 'U V W' : e.pins + (e.kind === 'contact' ? (e.nc ? ' NF' : ' NA') : ''), { size: 9, fill: '#444' }));
-      const sib = (byDevice.get(e.device) ?? []).filter((q) => q !== e);
-      let k = 0;
-      const row = (s2: string) => out.push(text(lx, yc + 4 + 10 * k++, s2, { size: 9, fill: '#06c' }));
-      if (e.kind === 'coil') {
-        const cs = sib.filter((q) => q.kind === 'contact');
-        cs.slice(0, 5).forEach((q) => row(`${q.pins} ${q.nc ? 'NF' : 'NA'} → ${q.ref}`));
-        if (cs.length > 5) row(`… +${cs.length - 5}`);
-      } else if (e.kind === 'contact') {
-        const coil = sib.find((q) => q.kind === 'coil');
-        if (coil) row(`bobina → ${coil.ref}`);
-      }
-    }
-    out.push('</g>');
-    out.push('</g>');
-    y = sy + 40 + s.maxLevel * ROW + 40 + 16;
+function ranges(addresses: string[]): string[] {
+  const byPrefix = new Map<string, number[]>();
+  for (const a of addresses) {
+    const m = /^([A-Z]+)(\d+)$/.exec(a);
+    if (!m) continue;
+    byPrefix.set(m[1]!, [...(byPrefix.get(m[1]!) ?? []), Number(m[2])]);
+  }
+  return [...byPrefix].map(([p, ns]) => {
+    const lo = Math.min(...ns);
+    const hi = Math.max(...ns);
+    return lo === hi ? `${p}${lo}` : `${p}${lo}–${p}${hi}`;
   });
+}
 
-  if (!sections.length) {
-    out.push(text(24, y + 20, 'Nenhuma ligação encontrada no projeto — conecte os componentes na bancada para gerar o esquema.', { size: 12 }));
-    y += 50;
+export interface SchematicPage {
+  number: number;
+  kind: SchematicSheetKind;
+  title: string;
+  /** Folha de circuito: seção e faixa de colunas. */
+  section?: number;
+  from?: number;
+  to?: number;
+  /** Folha de CLP: índice do CLP e faixa de linhas. */
+  plc?: number;
+  rowFrom?: number;
+  /** Folha de listas: índice em `model.lists`. */
+  list?: number;
+}
+
+/** Monta o modelo, pagina e calcula as referências cruzadas. Uso interno dos geradores. */
+export function layoutSchematic(project: Project, registry: SchematicRegistry, options: SchematicOptions = {}) {
+  const built = build(project, registry);
+  const pages: SchematicPage[] = [];
+  const add = (p: Omit<SchematicPage, 'number'>) => {
+    const page = { number: pages.length + 1, ...p };
+    pages.push(page);
+    return page.number;
+  };
+
+  // circuitos
+  const sectionSheets: number[][] = [];
+  built.sections.forEach((s, si) => {
+    const parts = splitColumns(s.columns, s.elems, COLUMNS_PER_SHEET);
+    const nums: number[] = [];
+    parts.forEach((r, k) => {
+      const n = add({ kind: 'circuit', title: parts.length > 1 ? `${s.title} (${k + 1}/${parts.length})` : s.title, section: si, from: r.from, to: r.to });
+      nums.push(n);
+      for (const e of s.elems) {
+        if (e.col >= r.from && e.col < r.to) {
+          e.sheet = n;
+          e.pcol = e.col - r.from;
+          e.ref = `${n}.${e.pcol + 1}`;
+        }
+      }
+    });
+    sectionSheets.push(nums);
+  });
+  if (!built.sections.length) add({ kind: 'circuit', title: 'Esquema elétrico' });
+
+  // folhas de I/O dos CLPs
+  const ioRef = new Map<string, string>();
+  for (const s of built.sections) for (const e of s.elems) if (e.kind === 'io') ioRef.set(`${e.device}.${e.pins}`, e.ref);
+  const byId = new Map(project.components.map((c) => [c.id, c]));
+  const describe = (id: string) => {
+    const c = byId.get(id);
+    if (!c) return id;
+    return c.label || (registry.has(c.type) ? registry.get(c.type).name : c.type);
+  };
+  const plcs: SchematicPlc[] = [];
+  if (options.plcSheets !== false) {
+    for (const sys of built.plc.systems.values()) {
+      const cpu = byId.get(sys.cpu)!;
+      const slotOf = new Map(sys.modules.map((m) => [m.id, m.slot]));
+      const point = (area: SchematicPlcPoint['area'], p: { component: string; terminal: string; address: string; min?: number; max?: number; unit?: string }): SchematicPlcPoint => {
+        const n = built.net(p.component, p.terminal);
+        const others = (built.members.get(n) ?? []).filter((m) => m.component !== p.component);
+        const devices = [...new Set(others.map((m) => m.component))];
+        return {
+          address: p.address,
+          area,
+          component: p.component,
+          slot: p.component === sys.cpu ? 0 : (slotOf.get(p.component) ?? 0),
+          terminal: p.terminal,
+          connections: others.map((m) => `${m.component}:${m.terminal}`),
+          description: devices.length ? devices.map(describe).join('; ') : 'reserva',
+          ...(p.unit !== undefined ? { signal: `${p.min}–${p.max} ${p.unit}` } : {}),
+          ...(ioRef.has(`${p.component}.${p.terminal}`) ? { ref: ioRef.get(`${p.component}.${p.terminal}`)! } : {}),
+        };
+      };
+      const inputs = [...sys.digitalInputs.map((p) => point('I', p)), ...sys.analogInputs.map((p) => point('AI', p))];
+      const outputs = [...sys.digitalOutputs.map((p) => point('Q', p)), ...sys.analogOutputs.map((p) => point('AQ', p))];
+      const cpuName = registry.has(cpu.type) ? registry.get(cpu.type).name : cpu.type;
+      const own = [...sys.digitalInputs, ...sys.digitalOutputs, ...sys.analogInputs, ...sys.analogOutputs].filter((p) => p.component === sys.cpu).map((p) => p.address);
+      const modules: SchematicPlcModule[] = [
+        { id: sys.cpu, name: cpuName, slot: 0, ranges: ranges(own) },
+        ...sys.modules.map((m) => ({ id: m.id, name: registry.has(m.type) ? registry.get(m.type).name : m.type, slot: m.slot, ranges: ranges(m.addresses.map((a) => a.address)) })),
+      ];
+      const count = Math.max(1, Math.ceil(Math.max(inputs.length, outputs.length) / PLC_ROWS_PER_SHEET));
+      const nums: number[] = [];
+      for (let k = 0; k < count; k++) {
+        nums.push(add({ kind: 'plc', title: `Folha de I/O — ${sys.cpu}${count > 1 ? ` (${k + 1}/${count})` : ''}`, plc: plcs.length, rowFrom: k * PLC_ROWS_PER_SHEET }));
+      }
+      plcs.push({ cpu: sys.cpu, name: cpuName, modules, inputs, outputs, sheets: nums });
+    }
   }
 
-  // tabelas
+  // listas de materiais e de fios
+  const lists: { sheet: number; lines: SchematicListLine[] }[] = [];
   if (options.tables !== false) {
     const groups = new Map<string, { name: string; tags: string[] }>();
-    for (const c of instances) {
+    for (const c of built.instances) {
       const m = registry.get(c.type);
       const g = groups.get(c.type) ?? { name: `${m.name} (v${m.version})`, tags: [] };
       g.tags.push(c.label ? `${c.id} "${c.label}"` : c.id);
       groups.set(c.type, g);
     }
-    const t: string[] = [text(24, y + 14, 'Lista de materiais', { size: 13, bold: true })];
-    let ty = y + 32;
-    t.push(text(24, ty, 'Qtd', { size: 10, bold: true }), text(64, ty, 'Descrição', { size: 10, bold: true }), text(430, ty, 'Tags', { size: 10, bold: true }));
-    for (const g of [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-      ty += 14;
-      t.push(text(24, ty, String(g.tags.length), { size: 10 }), text(64, ty, g.name, { size: 10 }), text(430, ty, g.tags.join(', '), { size: 10 }));
+    const all: SchematicListLine[] = [
+      { kind: 'title', text: 'Lista de materiais' },
+      { kind: 'header', table: 'bom' },
+      ...[...groups.values()].sort((a, b) => a.name.localeCompare(b.name)).map((g): SchematicListLine => ({ kind: 'bom', qty: g.tags.length, description: g.name, tags: g.tags.join(', ') })),
+      { kind: 'gap' },
+      { kind: 'title', text: 'Lista de fios' },
+      { kind: 'header', table: 'wires' },
+      ...project.wires.map((w): SchematicListLine => ({ kind: 'wire', id: w.id, from: `${w.from.component}:${w.from.terminal}`, to: `${w.to.component}:${w.to.terminal}`, color: w.color ?? '—', label: w.label ?? '—' })),
+    ];
+    const chunks: SchematicListLine[][] = [[]];
+    let table: 'bom' | 'wires' = 'bom';
+    for (const l of all) {
+      if (l.kind === 'header') table = l.table;
+      let cur = chunks[chunks.length - 1]!;
+      // título/cabeçalho não ficam sozinhos no pé da folha
+      const need = l.kind === 'title' ? 3 : l.kind === 'header' ? 2 : 1;
+      if (cur.length + need > LIST_LINES_PER_SHEET) {
+        cur = [];
+        chunks.push(cur);
+        if (l.kind === 'bom' || l.kind === 'wire') {
+          cur.push({ kind: 'title', text: `${table === 'bom' ? 'Lista de materiais' : 'Lista de fios'} (continuação)` }, { kind: 'header', table });
+        }
+      }
+      if (l.kind === 'gap' && !cur.length) continue;
+      cur.push(l);
     }
-    ty += 30;
-    t.push(text(24, ty, 'Lista de fios', { size: 13, bold: true }));
-    ty += 18;
-    t.push(text(24, ty, 'Fio', { size: 10, bold: true }), text(110, ty, 'De', { size: 10, bold: true }), text(260, ty, 'Para', { size: 10, bold: true }), text(410, ty, 'Cor', { size: 10, bold: true }), text(500, ty, 'Identificação', { size: 10, bold: true }));
-    for (const w of project.wires) {
-      ty += 14;
-      t.push(
-        text(24, ty, w.id, { size: 10 }),
-        text(110, ty, `${w.from.component}:${w.from.terminal}`, { size: 10 }),
-        text(260, ty, `${w.to.component}:${w.to.terminal}`, { size: 10 }),
-        text(410, ty, w.color ?? '—', { size: 10 }),
-        text(500, ty, w.label ?? '—', { size: 10 }),
-      );
-    }
-    out.push(`<g font-family="Arial, sans-serif">${t.join('')}</g>`);
-    y = ty + 30;
+    chunks.forEach((lines, k) => {
+      const n = add({ kind: 'lists', title: `Listas de materiais e fios${chunks.length > 1 ? ` (${k + 1}/${chunks.length})` : ''}`, list: lists.length });
+      lists.push({ sheet: n, lines });
+    });
   }
 
-  // carimbo
-  const bw = 330;
-  const bx = width - bw - 24;
-  out.push(
-    `<g font-family="Arial, sans-serif"><rect x="${bx}" y="${y}" width="${bw}" height="78" fill="none" stroke="${INK}" stroke-width="1.2"/>`,
-    line(bx, y + 26, bx + bw, y + 26, `stroke="${INK}"`),
-    line(bx + 200, y + 26, bx + 200, y + 78, `stroke="${INK}"`),
-    text(bx + 8, y + 18, project.name.length > 34 ? `${project.name.slice(0, 33)}…` : project.name, { size: 13, bold: true }),
-    text(bx + 8, y + 44, `Data: ${options.date ?? '—'}`, { size: 10 }),
-    text(bx + 8, y + 62, `Autor: ${options.author ?? '—'}`, { size: 10 }),
-    text(bx + 208, y + 44, `Rev.: ${options.revision ?? '0'}`, { size: 10 }),
-    text(bx + 208, y + 62, 'Folha 1/1 · QuadroLab', { size: 10 }),
-    '</g>',
-  );
-  const height = y + 78 + 24;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Arial, sans-serif"><rect width="${width}" height="${height}" fill="#fff"/>${out.join('\n')}</svg>\n`;
+  const model: SchematicModel = {
+    sections: built.sections.map((s, si) => ({
+      kind: s.kind,
+      title: s.title,
+      columns: s.columns,
+      sheets: sectionSheets[si]!,
+      elements: s.elems.map((e) => ({ device: e.device, kind: e.kind, pins: e.pins, text: e.text, nc: e.nc, actuator: e.actuator, col: e.col, sheet: e.sheet, column: e.pcol + 1, ref: e.ref })),
+    })),
+    plcs,
+    lists,
+    sheets: pages.map((p) => ({ number: p.number, kind: p.kind, title: p.title })),
+  };
+  return { built, pages, model };
+}
+
+/** Modelo paginado do esquema (útil para testes e para outros formatos). */
+export function buildSchematicModel(project: Project, registry: SchematicRegistry, options: SchematicOptions = {}): SchematicModel {
+  return layoutSchematic(project, registry, options).model;
 }
