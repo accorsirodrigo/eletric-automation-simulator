@@ -192,6 +192,16 @@ Exemplo completo: [`examples/clp-ladder-pid-nivel.project.json`](../examples/clp
 - Com a simulação rodando, contatos e bobinas que conduzem ficam verdes e os blocos mostram ET, CV, valor do destino e o estado do PID (AUTO/MANUAL, saída). O painel lateral mostra contadores (CV/PV) e malhas PID (SP, PV, saída, termos P/I/D).
 - *Converter Ladder → ST* gera ST equivalente (mesma IR), incluindo `R_TRIG`/`F_TRIG` para contatos de borda.
 
+### Tamanho do editor e janela própria
+
+- **A− / A+** ajustam o tamanho do texto do ST e do desenho do Ladder (85 % a 175 %).
+- **⤢ Maximizar** faz o editor ocupar a tela inteira; **⤡ Restaurar** volta ao tamanho normal. O zoom e o modo maximizado ficam salvos neste navegador.
+- **⧉ Nova janela** abre o editor numa janela própria (endereço `…#plc=PLC1`), levando o que já foi digitado. A simulação continua na janela principal:
+  - a janela recebe o projeto e a memória do CLP ao vivo;
+  - **Aplicar** grava o programa no projeto e, se estiver simulando, carrega no CLP online;
+  - se a janela principal estiver fechada, o editor avisa que ela não respondeu.
+- No celular, o editor já ocupa a tela inteira; ali ficam só os botões de tamanho do texto.
+
 
 ## Structured Text (subconjunto IEC 61131-3)
 

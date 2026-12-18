@@ -231,6 +231,19 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .modal-backdrop { position: fixed; inset: 0; background: #020617cc; display: grid; place-items: center; z-index: 50; padding: 16px; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: min(640px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 60px #000a; }
 .modal.wide { width: min(1100px, 100%); height: min(820px, calc(100dvh - 32px)); }
+/* editor maximizado / janela própria: tela inteira */
+.modal-backdrop.max { padding: 0; }
+.modal.wide.max { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+.modal.plc-window { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; box-shadow: none; }
+.modal-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.modal-actions .ghost { white-space: nowrap; }
+.zoom-ctl { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 0 2px; }
+.zoom-ctl span { font-size: 12px; color: var(--muted); min-width: 38px; text-align: center; }
+.zoom-ctl button { padding: 4px 8px; }
+.plc-status.ok { color: var(--ok); }
+.plc-status.error { color: var(--danger); }
+/* Ladder acompanha o tamanho do texto */
+.plc-editor .ladder { zoom: var(--ed-zoom, 1); }
 .modal header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .modal header h2 { margin: 2px 0 0; font-size: 19px; }
 .modal-body { padding: 14px 16px; overflow: auto; flex: 1; min-height: 0; }
@@ -251,9 +264,9 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .plc-editor-main { display: flex; flex-direction: column; min-height: 0; gap: 8px; }
 .plc-editor-side { background: var(--panel-2); border-radius: var(--radius); padding: 0 10px; overflow: auto; }
 .st-editor { flex: 1; display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 280px; background: #0d1626; }
-.st-gutter { padding: 9px 8px; text-align: right; color: #4b5d78; font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: none; overflow: hidden; background: #0a1220; min-width: 38px; }
+.st-gutter { padding: 9px 8px; text-align: right; color: #4b5d78; font: calc(13px * var(--ed-zoom, 1))/1.5 ui-monospace, Consolas, monospace; user-select: none; overflow: hidden; background: #0a1220; min-width: 38px; }
 .st-gutter .bad { color: #fff; background: #991b1b; border-radius: 3px; }
-.st-editor textarea { flex: 1; border: 0; border-radius: 0; resize: none; font: 13px/1.5 ui-monospace, Consolas, monospace; padding: 9px 10px; white-space: pre; overflow: auto; min-height: 0; tab-size: 2; }
+.st-editor textarea { flex: 1; border: 0; border-radius: 0; resize: none; font: calc(13px * var(--ed-zoom, 1))/1.5 ui-monospace, Consolas, monospace; padding: 9px 10px; white-space: pre; overflow: auto; min-height: 0; tab-size: 2; }
 .st-editor textarea:focus { outline: none; }
 .compile-errors { margin: 0; padding: 8px 12px 8px 28px; background: #2a0f12; border: 1px solid #7f1d1d; border-radius: 8px; color: #fecaca; font-size: 13px; max-height: 140px; overflow: auto; }
 
@@ -315,6 +328,9 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .plc-editor.with-monitor { grid-template-columns: 1fr; }
   .plc-editor-side { max-height: 200px; }
   .modal-backdrop { padding: 0; }
+  /* no celular o modal já ocupa a tela e não há janelas soltas */
+  .desktop-only { display: none !important; }
+  .modal-actions { flex-wrap: nowrap; }
   .modal, .modal.wide { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .fault-banner { bottom: 70px; }
   .toast { bottom: 76px; }

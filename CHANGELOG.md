@@ -2,6 +2,13 @@
 
 ## Não publicado
 
+### Editor do CLP: tamanho e janela própria
+
+- **A− / A+:** ajustam o tamanho do texto do ST e do desenho do Ladder.
+- **⤢ Maximizar:** o editor ocupa a tela inteira. O zoom e o modo maximizado ficam salvos neste navegador.
+- **⧉ Nova janela:** abre o editor numa janela própria (`#plc=<tag>`), levando o rascunho. Ali ele recebe a memória ao vivo e aplica o programa na simulação da janela principal, com confirmação e aviso se a principal não responder.
+- O canal entre janelas (`BroadcastChannel`) foi para `apps/web/src/sync.ts`, compartilhado com a IHM.
+
 ### Blocos Ladder: TP, contadores, bordas, matemática, SCALE e PID
 
 - **Temporizadores:** TP (pulso) além de TON/TOF; PT por constante ou word (`"presetMs": "MW3"`, `PT := MW3`); `T0.ET` legível em comparações, MOVE e blocos.
