@@ -9,7 +9,7 @@ export const MEM = { ADCL: 0x78, ADCH: 0x79, ADCSRA: 0x7a, ADMUX: 0x7c, UCSR0A: 
 export class Asm {
   private words: number[] = [];
   private labels = new Map<string, number>();
-  private fixups: { at: number; label: string; kind: 'rjmp' | 'brne' }[] = [];
+  private fixups: { at: number; label: string; kind: 'rjmp' | 'brne' | 'rcall' }[] = [];
 
   label(name: string): this {
     this.labels.set(name, this.words.length);
@@ -52,6 +52,13 @@ export class Asm {
     this.fixups.push({ at: this.words.length, label, kind: 'rjmp' });
     return this.w(0xc000);
   }
+  rcall(label: string): this {
+    this.fixups.push({ at: this.words.length, label, kind: 'rcall' });
+    return this.w(0xd000);
+  }
+  ret(): this {
+    return this.w(0x9508);
+  }
   brne(label: string): this {
     this.fixups.push({ at: this.words.length, label, kind: 'brne' });
     return this.w(0xf401);
@@ -62,7 +69,7 @@ export class Asm {
       const target = this.labels.get(f.label);
       if (target === undefined) throw new Error(`rótulo ${f.label}`);
       const k = target - f.at - 1;
-      words[f.at] = f.kind === 'rjmp' ? 0xc000 | (k & 0x0fff) : 0xf401 | ((k & 0x7f) << 3);
+      words[f.at] = f.kind === 'rjmp' ? 0xc000 | (k & 0x0fff) : f.kind === 'rcall' ? 0xd000 | (k & 0x0fff) : 0xf401 | ((k & 0x7f) << 3);
     }
     const out = new Uint8Array(words.length * 2);
     words.forEach((w, i) => {

@@ -53,6 +53,8 @@ export class Atmega328p {
   /** Bytes que o firmware transmitiu pela serial e ainda não foram lidos. */
   private txBuffer: number[] = [];
   /** Medição de atividade por pino ("B5" → nível atual, ciclo da última troca, acumulados). */
+  /** Pinos soltos (sem nível externo): seguem o pull-up interno. */
+  private floating = new Set<string>();
   private activity = new Map<string, { level: boolean; since: number; high: number; edges: number; windowStart: number }>();
 
   constructor(firmware: Uint8Array | string, clockHz = 16_000_000) {
@@ -75,6 +77,7 @@ export class Atmega328p {
     this.usart = new AVRUSART(cpu, usart0Config, this.clockHz);
     this.usart.onByteTransmit = (b) => this.txBuffer.push(b);
     this.activity.clear();
+    this.floating.clear();
     for (const port of ['B', 'C', 'D'] as const) {
       this.ports[port].addListener(() => this.track(port));
     }
@@ -125,14 +128,26 @@ export class Atmega328p {
     }
   }
 
-  /** Nível imposto de fora num pino (só tem efeito em pinos de entrada). */
-  setPinInput(pin: AvrPin, value: boolean): void {
-    this.ports[pin.port].setPin(pin.bit, value);
+  /**
+   * Nível imposto de fora num pino (só tem efeito em pinos de entrada).
+   * null = pino solto: lê 1 com o pull-up interno ligado e 0 sem ele, acompanhando
+   * o firmware na hora em que ele liga/desliga o pull-up.
+   */
+  setPinInput(pin: AvrPin, value: boolean | null): void {
+    const key = `${pin.port}${pin.bit}`;
+    if (value === null) {
+      this.floating.add(key);
+      this.ports[pin.port].setPin(pin.bit, this.ports[pin.port].pinState(pin.bit) === PinState.InputPullUp);
+    } else {
+      this.floating.delete(key);
+      this.ports[pin.port].setPin(pin.bit, value);
+    }
   }
 
   /** Tensão (V) num canal do ADC (0..7). Referência AVCC = 5 V. */
   setAnalogVoltage(channel: number, volts: number): void {
-    this.adc.channelValues[channel] = Math.max(0, Math.min(5, volts));
+    // 5 V exatos dariam 1024, que estoura os 10 bits: o topo da escala é 1023/1024 da referência
+    this.adc.channelValues[channel] = Math.max(0, Math.min((5 * 1023) / 1024, volts));
   }
 
   /** Bytes transmitidos pelo firmware desde a última leitura (e esvazia o buffer). */
@@ -183,8 +198,10 @@ export class Atmega328p {
   private track(port: AvrPort): void {
     const now = this.cpu.cycles;
     for (let bit = 0; bit < 8; bit++) {
+      const state = this.ports[port].pinState(bit);
+      if (this.floating.has(`${port}${bit}`)) this.ports[port].setPin(bit, state === PinState.InputPullUp);
       const a = this.ensure(port, bit);
-      const level = this.ports[port].pinState(bit) === PinState.High;
+      const level = state === PinState.High;
       if (level === a.level) continue;
       if (a.level) a.high += now - a.since;
       a.level = level;

@@ -2,6 +2,8 @@ import {
   resolvePlcSystems,
   validateProject,
   type PlcSystem,
+  type McuBehavior,
+  type McuFirmware,
   type ComponentManifest,
   type ComponentRegistry,
   type PlcProgram,
@@ -11,13 +13,14 @@ import {
   type StateDef,
   type TimerBehavior,
 } from '@quadrolab/core';
+import { Atmega328p, type PinMode } from '@quadrolab/mcu';
 import { PlcRuntime, addressSpaceOf, compileProgram, type PlcMemorySnapshot } from '@quadrolab/plc';
 import { UnionFind } from './union-find';
 
 export type StateValue = boolean | number;
 
 export interface Fault {
-  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch' | 'input-overvoltage' | 'reverse-polarity' | 'overload';
+  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch' | 'input-overvoltage' | 'reverse-polarity' | 'overload' | 'floating-input' | 'firmware';
   message: string;
   components: string[];
 }
@@ -73,6 +76,8 @@ interface Draw {
   source: string;
   /** Nó do borne da carga que está no + dessa fonte. */
   plusNode: string;
+  /** Nó do borne da carga que está no − dessa fonte (corrente drenada por um pino em LOW). */
+  minusNode: string;
   currentMa: number;
 }
 
@@ -87,6 +92,40 @@ interface PlcController {
   /** Tempo virtual do próximo ciclo de varredura. */
   nextScanAt: number;
 }
+
+/** Como um pino de microcontrolador age na rede depois da última fatia de E/S. */
+type McuDrive = PinMode | 'pwm';
+
+/** Microcontrolador emulado de uma instância (behavior mcu). */
+interface McuController {
+  component: string;
+  behavior: McuBehavior;
+  /** null = sem firmware ou firmware inválido. */
+  chip: Atmega328p | null;
+  firmware: McuFirmware | null;
+  firmwareError: string | null;
+  /** Tempo virtual em que o chip saiu do reset (null = desligado ou em reset). */
+  startedAt: number | null;
+  nextIoAt: number;
+  /** Por borne: como o pino age na rede. */
+  drive: Map<string, McuDrive>;
+  /** Por borne: duty médio (0..1) na janela de PWM. */
+  duty: Map<string, number>;
+  /** Por borne: atividade das últimas fatias (janela deslizante para detectar PWM). */
+  window: Map<string, { high: number; edges: number }[]>;
+  /** Texto transmitido pela serial ainda não lido pela UI (limitado). */
+  serialOut: string;
+  /** Bytes esperando para entrar na recepção da serial. */
+  serialIn: number[];
+}
+
+/** Fatia de E/S dos microcontroladores (ms de tempo virtual): entradas amostradas no início de cada fatia. */
+export const MCU_IO_QUANTUM_MS = 1;
+/** Fatias na janela de detecção de PWM (bordas suficientes nela → pino em PWM, conta como ligado). */
+const MCU_PWM_WINDOW = 20;
+const MCU_PWM_MIN_EDGES = 4;
+/** Máximo de texto serial guardado entre leituras. */
+const MCU_SERIAL_MAX = 16 * 1024;
 
 interface NetView {
   uf: UnionFind;
@@ -161,6 +200,7 @@ export class Simulation {
   private potentials = new Map<string, string[]>();
   private last: SolveResult = { iterations: 0, stable: true, faults: [] };
   private readonly plcs = new Map<string, PlcController>();
+  private readonly mcus = new Map<string, McuController>();
   /** Módulo de expansão → CPU. */
   private readonly moduleOf: Map<string, string>;
   private nets?: NetView;
@@ -194,6 +234,8 @@ export class Simulation {
         const decay = b.model === 'first-order' ? Math.exp(-PROCESS_STEP_MS / ((b.timeConstantS ?? 1) * 1000)) : 1;
         this.processes.push({ component: c.id, behavior: b, value, decay });
       }
+      const mcuDef = m.behaviors.find((b): b is McuBehavior => b.type === 'mcu');
+      if (mcuDef) this.mcus.set(c.id, this.createMcu(c.id, mcuDef, c.firmware ?? null));
       const system = plcSystems.systems.get(c.id);
       if (system) {
         const plc = system.behavior;
@@ -230,10 +272,12 @@ export class Simulation {
       const active = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
       const plcAt = active.length ? Math.min(...active.map((p) => p.nextScanAt)) : Infinity;
       const nextProcess = this.processes.length ? this.nextProcessAt : Infinity;
-      const nextAt = Math.min(timerAt, plcAt, nextProcess);
+      const runningMcus = [...this.mcus.values()].filter((m) => m.startedAt !== null);
+      const mcuAt = runningMcus.length ? Math.min(...runningMcus.map((m) => m.nextIoAt)) : Infinity;
+      const nextAt = Math.min(timerAt, plcAt, nextProcess, mcuAt);
       if (nextAt > target) break;
       this.now = nextAt;
-      // ordem fixa no mesmo instante (determinismo): processo (física) → temporizadores → varredura
+      // ordem fixa no mesmo instante (determinismo): processo (física) → temporizadores → varredura → microcontroladores
       let resolved = false;
       if (nextProcess === nextAt) {
         this.nextProcessAt = nextAt + PROCESS_STEP_MS;
@@ -243,9 +287,8 @@ export class Simulation {
         }
       }
       if (timerAt === nextAt && !resolved) this.solve();
-      if (plcAt !== nextAt) continue;
       let changed = false;
-      for (const p of active.filter((x) => x.nextScanAt === nextAt && this.plcActive(x.component))) {
+      for (const p of plcAt === nextAt ? active.filter((x) => x.nextScanAt === nextAt && this.plcActive(x.component)) : []) {
         const { inputs, analog } = this.readPlcInputs(p);
         const out = p.runtime.scan(p.behavior.scanTimeMs, inputs, analog);
         if (Object.keys(out).some((q) => out[q] !== p.outputs[q])) changed = true;
@@ -256,6 +299,14 @@ export class Simulation {
         p.nextScanAt = nextAt + p.behavior.scanTimeMs;
       }
       if (changed) this.solve();
+      if (mcuAt === nextAt) {
+        const due = runningMcus.filter((m) => m.nextIoAt === nextAt && m.startedAt !== null);
+        let moved = false;
+        for (const m of due) if (this.stepMcu(m)) moved = true;
+        if (moved) this.solve();
+        // entradas da próxima fatia: amostradas da rede já resolvida
+        for (const m of due) if (m.startedAt !== null) this.applyMcuInputs(m);
+      }
     }
     const counting = this.timers.some((t) => t.deadline !== null);
     this.now = target;
@@ -411,6 +462,201 @@ export class Simulation {
     if (this.getState(component, p.behavior.poweredState) !== true) throw new Error(`${component} sem alimentação`);
     p.runtime.writeExternal(address, value);
     this.listeners.forEach((l) => l({ component, state: `@${address}`, value, previous: value, source: 'external' }));
+  }
+
+  /* ------------------------------ microcontroladores ------------------------------ */
+
+  private createMcu(component: string, behavior: McuBehavior, firmware: McuFirmware | null): McuController {
+    let chip: Atmega328p | null = null;
+    let firmwareError: string | null = null;
+    if (firmware) {
+      try {
+        chip = new Atmega328p(firmware.hex, behavior.clockHz);
+      } catch (e) {
+        firmwareError = (e as Error).message;
+      }
+    }
+    return {
+      component,
+      behavior,
+      chip,
+      firmware,
+      firmwareError,
+      startedAt: null,
+      nextIoAt: Infinity,
+      drive: new Map(),
+      duty: new Map(),
+      window: new Map(),
+      serialOut: '',
+      serialIn: [],
+    };
+  }
+
+  /** Microcontrolador alimentado, fora de reset e com firmware válido. */
+  private mcuShouldRun(m: McuController): boolean {
+    const b = m.behavior;
+    return !!m.chip && this.getState(m.component, b.poweredState) === true && (b.resetState === undefined || this.getState(m.component, b.resetState) !== true);
+  }
+
+  /**
+   * Executa a fatia de E/S que termina agora: roda o chip até o instante atual, coleta a serial
+   * e atualiza como cada pino age na rede. Retorna true se algum pino mudou (precisa resolver).
+   */
+  private stepMcu(m: McuController): boolean {
+    const chip = m.chip!;
+    const target = Math.round(((this.now - m.startedAt!) * m.behavior.clockHz) / 1000);
+    const sliceStart = chip.cycles;
+    chip.runUntilCycles(target);
+    const span = Math.max(1, chip.cycles - sliceStart);
+    const out = chip.readSerial();
+    if (out.length) {
+      let text = '';
+      for (const b of out) text += String.fromCharCode(b);
+      m.serialOut = (m.serialOut + text).slice(-MCU_SERIAL_MAX);
+    }
+    if (m.serialIn.length) m.serialIn.splice(0, chip.writeSerial(m.serialIn));
+    let changed = false;
+    for (const p of m.behavior.pins) {
+      const act = chip.takeActivity(p);
+      const win = m.window.get(p.terminal) ?? [];
+      win.push({ high: act.duty * span, edges: act.edges });
+      if (win.length > MCU_PWM_WINDOW) win.shift();
+      m.window.set(p.terminal, win);
+      const edges = win.reduce((a, w) => a + w.edges, 0);
+      const mode = chip.pinMode(p);
+      const output = mode === 'output-high' || mode === 'output-low';
+      const pwm = output && edges >= MCU_PWM_MIN_EDGES;
+      const duty = pwm ? win.reduce((a, w) => a + w.high, 0) / (span * win.length) : mode === 'output-high' ? 1 : 0;
+      m.duty.set(p.terminal, Math.round(duty * 1000) / 1000);
+      const drive: McuDrive = pwm ? 'pwm' : mode;
+      if (m.drive.get(p.terminal) !== drive) {
+        m.drive.set(p.terminal, drive);
+        changed = true;
+      }
+    }
+    m.nextIoAt = this.now + MCU_IO_QUANTUM_MS;
+    return changed;
+  }
+
+  /** Amostra as entradas digitais e analógicas da rede atual para a próxima fatia. */
+  private applyMcuInputs(m: McuController): void {
+    const chip = m.chip;
+    if (!chip || !this.nets) return;
+    for (const r of this.mcuPinLevels(m, this.nets)) {
+      chip.setPinInput(r.pin, r.value);
+      if (r.pin.adc !== undefined) chip.setAnalogVoltage(r.pin.adc, r.volts);
+    }
+  }
+
+  /**
+   * Leitura de cada pino a partir da rede: nível lógico (com pull-up), tensão para o ADC,
+   * sobretensão e pino flutuante. A referência é o borne negativo de alimentação da placa.
+   */
+  private mcuPinLevels(m: McuController, nets: NetView) {
+    const b = m.behavior;
+    const gnd = nets.uf.find(term(m.component, b.supply.negative));
+    const refSources = nets.sources.filter((s) => s.kind === 'dc' && nets.labelsByNet.get(gnd)?.has(`${s.key}-`));
+    const wired = new Set(this.project.wires.flatMap((w) => [term(w.from.component, w.from.terminal), term(w.to.component, w.to.terminal)]));
+    return b.pins.map((pin) => {
+      const node = term(m.component, pin.terminal);
+      const net = nets.uf.find(node);
+      const labels = nets.labelsByNet.get(net);
+      const present = labels ? refSources.filter((s) => labels.has(`${s.key}+`)) : [];
+      const over = present.filter((s) => s.voltage > b.supply.voltage);
+      const grounded = net === gnd || (labels ? refSources.some((s) => labels.has(`${s.key}-`)) : false);
+      const drive = m.drive.get(pin.terminal) ?? 'input';
+      const analog = pin.adc === undefined ? null : this.analogAt(nets, node, gnd, 'voltage');
+      /** null = pino solto (o chip aplica o pull-up interno, se ligado). */
+      let value: boolean | null;
+      let volts: number;
+      let floating = false;
+      if (over.length) {
+        value = false;
+        volts = 0;
+      } else if (present.length) {
+        value = true;
+        volts = Math.min(b.supply.voltage, ...present.map((s) => s.voltage));
+      } else if (grounded) {
+        value = false;
+        volts = 0;
+      } else if (analog !== null) {
+        volts = Math.max(0, analog);
+        value = volts >= b.supply.voltage * 0.6;
+      } else {
+        value = null;
+        volts = drive === 'input-pullup' ? b.supply.voltage : 0;
+        floating = drive === 'input' && wired.has(node);
+      }
+      return { pin, value, volts, over, analogOver: analog !== null && analog > b.supply.voltage, floating, drive };
+    });
+  }
+
+  /** Microcontroladores do projeto. */
+  mcuComponents(): string[] {
+    return [...this.mcus.keys()];
+  }
+
+  /** Situação de um microcontrolador para a UI. */
+  mcuStatus(component: string): {
+    firmware: string | null;
+    error: string | null;
+    running: boolean;
+    timeMs: number;
+    pins: Record<string, { drive: McuDrive; duty: number }>;
+  } {
+    const m = this.mcus.get(component);
+    if (!m) throw new Error(`${component} não é um microcontrolador`);
+    const pins: Record<string, { drive: McuDrive; duty: number }> = {};
+    for (const p of m.behavior.pins) pins[p.terminal] = { drive: m.drive.get(p.terminal) ?? 'input', duty: m.duty.get(p.terminal) ?? 0 };
+    return {
+      firmware: m.firmware?.name ?? null,
+      error: m.firmwareError,
+      running: m.startedAt !== null,
+      timeMs: m.chip && m.startedAt !== null ? m.chip.timeMs : 0,
+      pins,
+    };
+  }
+
+  /** Texto que o firmware enviou pela serial desde a última chamada (esvazia o buffer). */
+  mcuSerialTake(component: string): string {
+    const m = this.mcus.get(component);
+    if (!m) throw new Error(`${component} não é um microcontrolador`);
+    const out = m.serialOut;
+    m.serialOut = '';
+    return out;
+  }
+
+  /** Envia texto para a serial do microcontrolador (entregue byte a byte nas próximas fatias). */
+  mcuSerialWrite(component: string, text: string): void {
+    const m = this.mcus.get(component);
+    if (!m) throw new Error(`${component} não é um microcontrolador`);
+    for (const ch of text) m.serialIn.push(ch.charCodeAt(0) & 0xff);
+  }
+
+  /**
+   * Troca o firmware (null = sem firmware). HEX inválido lança HexError e não muda nada.
+   * O chip reinicia: equivale a gravar e dar reset na placa.
+   */
+  setFirmware(component: string, firmware: McuFirmware | null): SolveResult {
+    const m = this.mcus.get(component);
+    if (!m) throw new Error(`${component} não é um microcontrolador`);
+    const chip = firmware ? new Atmega328p(firmware.hex, m.behavior.clockHz) : null;
+    m.chip = chip;
+    m.firmware = firmware;
+    m.firmwareError = null;
+    this.stopMcu(m);
+    return this.solve();
+  }
+
+  /** Desliga/reinicia: pinos em alta impedância, chip em reset. */
+  private stopMcu(m: McuController): void {
+    m.startedAt = null;
+    m.nextIoAt = Infinity;
+    m.drive.clear();
+    m.duty.clear();
+    m.window.clear();
+    m.serialIn = [];
+    m.chip?.reset();
   }
 
   private plcActive(component: string): boolean {
@@ -606,7 +852,7 @@ export class Simulation {
               }
               energized = true;
               if (b.currentMa !== undefined) {
-                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), currentMa: b.currentMa });
+                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), minusNode: term(cid, b.terminals[direct ? 1 : 0]), currentMa: b.currentMa });
               }
             }
             propose(cid, b.state, energized);
@@ -643,6 +889,29 @@ export class Simulation {
               powered = true;
             }
             propose(cid, b.poweredState, powered);
+          } else if (b.type === 'mcu') {
+            const pa = netLabels(cid, b.supply.positive);
+            const pb = netLabels(cid, b.supply.negative);
+            let powered = false;
+            for (const s of sources) {
+              if (s.kind !== 'dc' || shorted.has(s.key) || !(pa.has(`${s.key}+`) && pb.has(`${s.key}-`))) continue;
+              if (s.voltage !== b.supply.voltage) {
+                faults.push({
+                  kind: 'voltage-mismatch',
+                  message: `${cid}: placa de ${b.supply.voltage} V ligada em fonte de ${s.voltage} V (${s.component})`,
+                  components: [cid, s.component],
+                });
+                continue;
+              }
+              powered = true;
+            }
+            propose(cid, b.poweredState, powered);
+            const mc = this.mcus.get(cid)!;
+            for (const pin of b.pins) {
+              if (!pin.levelState) continue;
+              const d = mc.startedAt !== null ? mc.drive.get(pin.terminal) : undefined;
+              propose(cid, pin.levelState, d === 'output-high' || (d === 'pwm' && (mc.duty.get(pin.terminal) ?? 0) > 0));
+            }
           } else if (b.type === 'plc-expansion') {
             // alimentado pelo barramento: acoplado a uma CPU alimentada
             const cpu = this.moduleOf.get(cid);
@@ -679,6 +948,38 @@ export class Simulation {
               kind: 'input-overvoltage',
               message: `${where}: entrada ${r.address} (${r.terminal}) de ${r.nominal} V recebendo ${s.voltage} V de ${s.component} — sobretensão; a entrada lê 0`,
               components: [...new Set([r.component, p.component, s.component])],
+            });
+          }
+        }
+      }
+
+      for (const mc of this.mcus.values()) {
+        if (mc.firmwareError) {
+          faults.push({ kind: 'firmware', message: `${mc.component}: firmware inválido — ${mc.firmwareError}`, components: [mc.component] });
+        }
+        if (this.getState(mc.component, mc.behavior.poweredState) !== true) continue;
+        for (const r of this.mcuPinLevels(mc, this.nets)) {
+          const output = r.drive === 'output-high' || r.drive === 'output-low' || r.drive === 'pwm';
+          if (output && mc.startedAt !== null) continue; // pino em saída: conflito aparece como curto
+          for (const s of r.over) {
+            faults.push({
+              kind: 'input-overvoltage',
+              message: `${mc.component}: pino ${r.pin.terminal} de ${mc.behavior.supply.voltage} V recebendo ${s.voltage} V de ${s.component} — sobretensão (no real queima o pino); lê 0`,
+              components: [mc.component, s.component],
+            });
+          }
+          if (r.analogOver) {
+            faults.push({
+              kind: 'input-overvoltage',
+              message: `${mc.component}: entrada analógica ${r.pin.terminal} acima de ${mc.behavior.supply.voltage} V — o ADC satura em 1023`,
+              components: [mc.component],
+            });
+          }
+          if (r.floating && mc.startedAt !== null) {
+            faults.push({
+              kind: 'floating-input',
+              message: `${mc.component}: pino ${r.pin.terminal} flutuando (entrada sem pull-up e sem nível na rede) — lê 0; use INPUT_PULLUP ou um resistor de pull-down/pull-up`,
+              components: [mc.component],
             });
           }
         }
@@ -722,6 +1023,24 @@ export class Simulation {
         p.aout = p.runtime.analogOutputs();
       }
     }
+    for (const m of this.mcus.values()) {
+      const run = this.mcuShouldRun(m);
+      if (run && m.startedAt === null) {
+        // partida a frio: o chip começa do zero agora; entradas amostradas da rede atual
+        m.chip!.reset();
+        m.startedAt = this.now;
+        m.nextIoAt = this.now + MCU_IO_QUANTUM_MS;
+        this.applyMcuInputs(m);
+      } else if (!run && m.startedAt !== null) {
+        this.stopMcu(m);
+        // pinos voltaram a alta impedância: resolve de novo para a rede refletir. Um curto feito
+        // por um pino derruba a fonte e reinicia a placa; o aviso de curto continua visível.
+        const shorts = faults.filter((f) => f.kind === 'short-circuit');
+        const again = this.solve();
+        this.last = { ...again, faults: dedupe([...shorts, ...again.faults]) };
+        return this.last;
+      }
+    }
     this.last = { iterations, stable, faults: dedupe(faults) };
     return this.last;
   }
@@ -752,6 +1071,27 @@ export class Simulation {
       if (s.maxCurrentMa === undefined) continue;
       report(s.component, 'fonte', s.maxCurrentMa, draws.filter((d) => d.source === s.key), [s.component]);
     }
+    const pinLimited = [...this.mcus.values()].flatMap((m) =>
+      m.startedAt !== null && m.behavior.pinMaxCurrentMa !== undefined
+        ? m.behavior.pins.flatMap((pin) => {
+            const d = m.drive.get(pin.terminal);
+            return d === 'output-high' || d === 'pwm' || d === 'output-low' ? [{ m, pin, sink: d === 'output-low' }] : [];
+          })
+        : [],
+    );
+    if (pinLimited.length) {
+      const { uf } = this.buildNets(false);
+      for (const { m, pin, sink } of pinLimited) {
+        const net = uf.find(term(m.component, pin.terminal));
+        const seen = new Set<string>();
+        const list = draws.filter((d) => {
+          const ok = uf.find(sink ? d.minusNode : d.plusNode) === net && !seen.has(d.load);
+          if (ok) seen.add(d.load);
+          return ok;
+        });
+        report(m.component, `pino ${pin.terminal} (${sink ? 'LOW, drenando' : 'HIGH, fornecendo'})`, m.behavior.pinMaxCurrentMa!, list, [m.component]);
+      }
+    }
     const limited = [...this.plcs.values()].flatMap((p) =>
       this.plcActive(p.component) ? p.system.digitalOutputs.filter((q) => q.maxCurrentMa !== undefined && p.outputs[q.address]).map((q) => ({ p, q })) : [],
     );
@@ -772,7 +1112,7 @@ export class Simulation {
     return faults;
   }
 
-  /** withPlcOutputs=false monta as redes sem ligar as saídas digitais ao borne de alimentação. */
+  /** withPlcOutputs=false monta as redes sem ligar as saídas digitais (CLP e microcontrolador) à alimentação. */
   private buildNets(withPlcOutputs = true): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
     const uf = new UnionFind();
     const sources: SourceInfo[] = [];
@@ -845,6 +1185,17 @@ export class Simulation {
             for (const q of plc?.system.analogOutputs ?? []) {
               const v = plc && active ? Math.max(q.min, Math.min(q.max, plc.aout[q.address] ?? 0)) : 0;
               analogSources.push({ component: q.component, sig: q.terminal, com: q.common, signal: q.signal, value: v });
+            }
+            break;
+          }
+          case 'mcu': {
+            // saída HIGH (ou PWM) liga o pino ao + da placa; LOW ao −; entrada = alta impedância
+            const mc = this.mcus.get(cid);
+            if (!mc || mc.startedAt === null || !withPlcOutputs) break;
+            for (const pin of b.pins) {
+              const d = mc.drive.get(pin.terminal);
+              if (d === 'output-high' || d === 'pwm') uf.union(term(cid, pin.terminal), term(cid, b.supply.positive));
+              else if (d === 'output-low') uf.union(term(cid, pin.terminal), term(cid, b.supply.negative));
             }
             break;
           }

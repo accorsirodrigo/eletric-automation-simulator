@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@quadrolab/core": "*",
+    "@quadrolab/mcu": "*",
     "@quadrolab/plc": "*"
   }
 }

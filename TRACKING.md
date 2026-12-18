@@ -30,7 +30,7 @@
 - [x] **A3** Core: behavior `mcu` (tipos + `schema.ts` + validador gerado), campo
       `ComponentInstance.firmware` (`{ format: 'ihex', name, hex }`), componente
       `components/arduino-uno` (manifest + docs.md). Fonte analógica 0–5 V se fizer falta.
-- [ ] **A4** Engine: MCU no `advance()` (quantum fixo de E/S), modelo elétrico dos pinos
+- [x] **A4** Engine: MCU no `advance()` (quantum fixo de E/S), modelo elétrico dos pinos
       (ver "Decisões"), ADC, PWM como valor médio, sobretensão, pino flutuante, sobrecarga por
       pino, reset/perda de alimentação; testes de integração (blink→LED, botão pull-up,
       24 V no pino, módulo relé ativo em nível baixo, curto saída×GND).
@@ -62,11 +62,17 @@
 
 ### Próximo passo
 
-A4 — engine (`packages/engine/src/simulation.ts`): criar os controladores MCU no construtor
-(como `this.plcs`), incluí-los no laço de `advance()` como evento de fatia de E/S (quantum fixo, ex. 1 ms,
-na grade absoluta como `PROCESS_STEP_MS`), unir pinos em saída a 5V/GND em `buildNets`, ler entradas/ADC
-das redes, falhas (sobretensão, flutuante, overload por pino), reset/alimentação, `levelState`, API
-pública (`mcuSerialRead/Write`, `mcuPins`, `setFirmware`). Testes com programas de `packages/mcu/test/asm.ts`.
+A5 — web (`apps/web`). Pontos de partida:
+- Worker: `apps/web/src/sim/` (`protocol.ts`, worker e `useSimulation.ts`). Expor `mcuStatus`, `mcuSerialTake`,
+  `mcuSerialWrite`, `setFirmware` da engine (API pública em `packages/engine/src/simulation.ts`, seção
+  "microcontroladores"). Publicar status/serial junto do frame (já limitado a ~30 ms).
+- Painel do componente (onde hoje fica o botão "Programa" do CLP): botão **Carregar firmware (.hex)** (input file,
+  lê texto, chama `setFirmware`; erro `HexError` aparece com o número da linha), nome do firmware atual, e lista
+  de firmwares de exemplo (quando A1 tiver os `.hex`). Salvar em `project.components[i].firmware`.
+- **Monitor serial** (modal como o editor do CLP): texto recebido, campo para enviar, limpar.
+- Face do componente (`apps/web/src/components/Device.tsx`): sem `if (type === 'arduino')` — desenhar a partir do
+  behavior `mcu` (LED L via `levelState`/`indicatorState` já funciona; acrescentar duty dos pinos em PWM e "sem firmware").
+- Biblioteca: `arduino-uno`, `led-5v-red`, `relay-module-5v-1ch-low` já entram pelo catálogo (pasta components/).
 
 ### Pendências / dúvidas em aberto
 
@@ -74,11 +80,24 @@ pública (`mcuSerialRead/Write`, `mcuPins`, `setFirmware`). Testes com programas
   do app Claude. Opções: (a) o usuário compila os `.ino` de `packages/mcu/fixtures/` na Arduino IDE
   (*Sketch → Exportar binário compilado*) e salva os `.hex` ao lado; (b) o usuário autoriza rodar o
   toolchain na VM; (c) outro agente com toolchain local gera. Aguardando decisão do usuário.
+- **relay-module-5v-1ch (ativo em nível alto) declara 70 mA no IN.** Ligado direto num pino do Arduino dá
+  aviso de sobrecarga (20 mA). No real o IN passa por transistor (~2–5 mA) e a bobina puxa do VCC. Decidir com o
+  usuário: baixar o `currentMa` do IN (perde o orçamento da fonte) ou modelar a bobina no VCC. O módulo novo
+  `relay-module-5v-1ch-low` (ativo em nível baixo) já usa 5 mA no IN.
+- **avr8js não repete conversões no modo contínuo do ADC (ADATE).** O `analogRead()` do Arduino dispara cada
+  conversão (ADSC), então funciona; firmware que use free-running fica com a primeira leitura. Anotar nos limites.
 - **Montagem da pasta na VM:** um arquivo de teste saiu com conteúdo duplicado depois de regravações
   seguidas. Para regravar um arquivo inteiro: `rm` e depois criar (`cat > arquivo`). Confira com `grep -c`.
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: A4 pronto. Engine: `McuController`, fatia de E/S de 1 ms (`MCU_IO_QUANTUM_MS`) no laço
+  de `advance()` (ordem: processo → temporizador → CLP → MCU), pinos em `buildNets` (HIGH/PWM→5V, LOW→GND),
+  leitura de rede com pull-up no próprio chip (pino solto segue o PORT na hora), ADC, PWM (janela de 20 fatias,
+  ≥4 bordas), falhas `input-overvoltage`, `floating-input`, `firmware`, `overload` por pino (fornecendo ou
+  drenando), curto por pino continua visível durante o reinício. API: `mcuComponents`, `mcuStatus`,
+  `mcuSerialTake`, `mcuSerialWrite`, `setFirmware`. Componentes novos: `led-5v-red`, `relay-module-5v-1ch-low`.
+  13 testes em `packages/engine/test/mcu.test.ts`. check: 22 arquivos, 229 testes.
 - 2026-12-18 — Claude: A3 pronto. `McuBehavior`/`McuPinDef`/`McuFirmware` em types.ts, schema, regras no
   registry, `firmware` validado no projeto, `components/arduino-uno` (manifest + docs), seção no COMPONENT-SDK.
   `scripts/vm-qcheck.sh` = cópia do `~/bin/qcheck` (só para a VM). check: 21 arquivos, 216 testes.
