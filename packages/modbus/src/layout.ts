@@ -10,6 +10,7 @@ export type ValueType = 'bool' | 'int16' | 'uint16' | 'float32' | 'uint32';
 export type EntrySource =
   | { kind: 'plc-input' | 'plc-output' | 'plc-memory'; component: string; address: string }
   | { kind: 'plc-word'; component: string; address: string }
+  | { kind: 'plc-real'; component: string; address: string }
   | { kind: 'plc-ai-raw' | 'plc-ai-float'; component: string; address: string; min: number; max: number; unit: string; fullScale: number }
   | { kind: 'plc-timer'; component: string; address: string }
   | { kind: 'plc-counter'; component: string; address: string }
@@ -104,6 +105,11 @@ export function buildModbusLayout(project: Project, registry: ComponentRegistry)
     }
     for (let i = 0; i < (b.memoryWords ?? 0); i++) {
       add({ table: 'holding-register', address: mb.words + i, type: 'int16', access: 'rw', name: `${c.id} %MW${i}`, source: { kind: 'plc-word', component: c.id, address: `MW${i}` } });
+    }
+    if (mb.reals !== undefined) {
+      for (let i = 0; i < (b.memoryReals ?? 0); i++) {
+        add({ table: 'holding-register', address: mb.reals + i * 2, type: 'float32', access: 'rw', name: `${c.id} %MD${i}`, description: 'REAL (float32)', source: { kind: 'plc-real', component: c.id, address: `MD${i}` } });
+      }
     }
     (b.analogInputs ?? []).forEach((ai, i) => {
       const base = { component: c.id, address: ai.address, min: ai.min, max: ai.max, unit: ai.unit, fullScale: mb.analogRawFullScale };

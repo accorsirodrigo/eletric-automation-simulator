@@ -5,7 +5,7 @@
 import type { ModbusTable } from '@quadrolab/core';
 import type { Simulation } from '@quadrolab/engine';
 import { ModbusException, ModbusExceptionCode as EX, type BitTable, type ModbusDataModel, type RegisterTable } from './data-model';
-import { float32ToRegs, int16ToReg, regToInt16, uint32ToRegs, type WordOrder } from './encoding';
+import { float32ToRegs, int16ToReg, regToInt16, regsToFloat32, uint32ToRegs, type WordOrder } from './encoding';
 import { widthOf, type MapEntry, type ModbusLayout } from './layout';
 
 export interface UnitImage {
@@ -88,7 +88,14 @@ export class SimulationModbusModel implements ModbusDataModel {
 
   writeRegisters(unit: number, address: number, values: number[]): void {
     const targets = this.writable(unit, 'holding-register', address, values.length);
-    targets.forEach((c, i) => this.apply(c.entry, values[i]!));
+    // float32 (MD): junta as duas metades da mesma entrada; metade ausente = valor atual
+    const wide = new Map<MapEntry, number[]>();
+    targets.forEach((c, i) => {
+      if (widthOf(c.entry) === 1) return this.apply(c.entry, values[i]!);
+      if (!wide.has(c.entry)) wide.set(c.entry, this.registers(c.entry).slice());
+      wide.get(c.entry)![c.part] = values[i]! & 0xffff;
+    });
+    for (const [e, regs] of wide) this.apply(e, regsToFloat32(regs[0]!, regs[1]!, this.order));
   }
 
   /* ------------------------------ imagem para o bridge ------------------------------ */
@@ -101,7 +108,7 @@ export class SimulationModbusModel implements ModbusDataModel {
       for (const e of this.layout.entries.filter((x) => x.unit === u.unit)) {
         if (e.access === 'rw') {
           const w = e.table === 'coil' ? img.writable.coil : e.table === 'holding-register' ? img.writable.hr : undefined;
-          w?.push(e.address);
+          for (let k = 0; k < widthOf(e); k++) w?.push(e.address + k);
         }
         if (img.offline) continue;
         const regs = this.registers(e);
@@ -154,6 +161,8 @@ export class SimulationModbusModel implements ModbusDataModel {
         return [mem.bits[s.address] ? 1 : 0];
       case 'plc-word':
         return [int16ToReg(mem.words[s.address] ?? 0)];
+      case 'plc-real':
+        return float32ToRegs(mem.reals?.[s.address] ?? 0, this.order);
       case 'plc-ai-raw': {
         const v = mem.analog[s.address];
         return [v == null ? 0x7fff : int16ToReg(((v - s.min) / (s.max - s.min)) * s.fullScale)];
@@ -183,6 +192,7 @@ export class SimulationModbusModel implements ModbusDataModel {
     try {
       if (s.kind === 'plc-memory') this.sim.plcWrite(s.component, s.address, raw === true || raw === 1);
       else if (s.kind === 'plc-word') this.sim.plcWrite(s.component, s.address, regToInt16(Number(raw)));
+      else if (s.kind === 'plc-real') this.sim.plcWrite(s.component, s.address, Number(raw));
       else if (s.kind === 'binding') {
         const def = this.sim.getStateDef(s.component, s.state);
         if (typeof raw === 'boolean') this.sim.setState(s.component, s.state, raw);

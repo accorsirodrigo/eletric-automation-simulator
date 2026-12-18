@@ -12,7 +12,7 @@ import {
   type Stmt,
 } from './ir';
 
-const NUMERIC_HINT = 'AIx, MWx, AQx, Tx.ET, Cx.CV, PIDx.OUT ou número';
+const NUMERIC_HINT = 'AIx, MWx, MDx, AQx, Tx.ET, Cx.CV, PIDx.OUT ou número';
 const FALSE: BoolExpr = { k: 'lit', v: false };
 
 /** Compila redes Ladder para IR. Lança PlcCompileError com todos os problemas encontrados. */
@@ -57,10 +57,10 @@ export function compileLadder(rungs: LadderRung[], space: PlcAddressSpace): Comp
     };
     const target = (a: string, what: string): NumTarget => {
       const t = check.numTarget(a);
-      if (!t) err(`${what}: destino "${a}" deve ser uma word MWx ou saída analógica AQx`);
+      if (!t) err(`${what}: destino "${a}" deve ser uma word MWx ou saída analógica AQx (ou REAL MDx)`);
       return t ?? { k: 'word', addr: a };
     };
-    const assignTo = (t: NumTarget, e: NumExpr): Stmt => ({ k: t.k === 'aq' ? 'assignAq' : 'assignNum', addr: t.addr, e });
+    const assignTo = (t: NumTarget, e: NumExpr): Stmt => ({ k: t.k === 'aq' ? 'assignAq' : t.k === 'real' ? 'assignReal' : 'assignNum', addr: t.addr, e });
 
     const contact = (c: LadderContact, ci: string): BoolExpr | undefined => {
       if (c.kind === 'compare') {

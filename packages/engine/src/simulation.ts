@@ -6,6 +6,7 @@ import {
   type ComponentRegistry,
   type PlcProgram,
   type PlcRuntimeBehavior,
+  type ProcessBehavior,
   type Project,
   type StateDef,
 } from '@quadrolab/core';
@@ -88,6 +89,25 @@ interface AnalogDriver {
   value: number;
 }
 
+/** Processo simulado ligado a uma instância, com o valor interno em precisão total. */
+interface ProcessRunner {
+  component: string;
+  behavior: ProcessBehavior;
+  value: number;
+  /** first-order: fator de decaimento por subpasso, exp(−h/τ). */
+  decay: number;
+}
+
+/**
+ * Subpasso fixo de integração dos processos simulados (ms de tempo virtual). Os subpassos
+ * caem numa grade absoluta (50, 100, 150 ms...), então advance(1000) e dez advance(100)
+ * produzem exatamente o mesmo resultado.
+ */
+export const PROCESS_STEP_MS = 50;
+
+/** Casas decimais do estado publicado de um processo (o valor interno mantém precisão total). */
+const PROCESS_STATE_DECIMALS = 1000;
+
 /** Faixa NAMUR NE43: corrente fora de 3,6–21 mA = falha de sinal (fio rompido/curto). */
 const CURRENT_VALID_MIN = 3.6;
 const CURRENT_VALID_MAX = 21;
@@ -112,6 +132,8 @@ export class Simulation {
   private readonly moduleOf: Map<string, string>;
   private nets?: NetView;
   private now = 0;
+  private readonly processes: ProcessRunner[] = [];
+  private nextProcessAt = PROCESS_STEP_MS;
 
   constructor(
     private readonly registry: ComponentRegistry,
@@ -129,6 +151,14 @@ export class Simulation {
       const states = new Map<string, StateValue>((m.states ?? []).map((s) => [s.id, s.default]));
       for (const [sid, v] of Object.entries(c.states ?? {})) states.set(sid, v);
       this.states.set(c.id, states);
+      for (const b of m.behaviors) {
+        if (b.type !== 'process') continue;
+        const v = states.get(b.state);
+        const value = Math.min(b.max, Math.max(b.min, typeof v === 'number' && Number.isFinite(v) ? v : b.min));
+        states.set(b.state, roundProcess(value));
+        const decay = b.model === 'first-order' ? Math.exp(-PROCESS_STEP_MS / ((b.timeConstantS ?? 1) * 1000)) : 1;
+        this.processes.push({ component: c.id, behavior: b, value, decay });
+      }
       const system = plcSystems.systems.get(c.id);
       if (system) {
         const plc = system.behavior;
@@ -162,9 +192,17 @@ export class Simulation {
     const target = this.now + ms;
     for (;;) {
       const due = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
-      const nextAt = Math.min(...due.map((p) => p.nextScanAt));
-      if (!due.length || nextAt > target) break;
+      const nextScan = due.length ? Math.min(...due.map((p) => p.nextScanAt)) : Infinity;
+      const nextProcess = this.processes.length ? this.nextProcessAt : Infinity;
+      const nextAt = Math.min(nextScan, nextProcess);
+      if (nextAt > target) break;
       this.now = nextAt;
+      // no mesmo instante: primeiro o processo (física), depois a varredura lê as entradas
+      if (nextProcess === nextAt) {
+        this.nextProcessAt = nextAt + PROCESS_STEP_MS;
+        if (this.stepProcesses()) this.solve();
+      }
+      if (nextScan !== nextAt) continue;
       let changed = false;
       for (const p of due.filter((x) => x.nextScanAt === nextAt)) {
         const { inputs, analog } = this.readPlcInputs(p);
@@ -182,6 +220,46 @@ export class Simulation {
     // CLPs parados/desligados não acumulam atraso de varredura
     for (const p of this.plcs.values()) if (!this.plcActive(p.component)) p.nextScanAt = this.now + p.behavior.scanTimeMs;
     return this.last;
+  }
+
+  /**
+   * Um subpasso de PROCESS_STEP_MS em cada processo simulado. Entradas lidas no início do
+   * subpasso (constantes por partes): integrador por Euler (exato para entrada constante) e
+   * 1ª ordem pela solução exata x ← alvo + (x − alvo)·e^(−h/τ), estável para qualquer τ.
+   * Retorna true se algum estado publicado mudou.
+   */
+  private stepProcesses(): boolean {
+    let changed = false;
+    for (const p of this.processes) {
+      const b = p.behavior;
+      let drive = 0;
+      for (const inp of b.inputs) drive += inp.gain * this.inputFraction(p.component, inp);
+      let x: number;
+      if (b.model === 'integrator') x = p.value + (drive * PROCESS_STEP_MS) / 1000;
+      else {
+        const target = (b.base ?? b.min) + drive;
+        x = target + (p.value - target) * p.decay;
+      }
+      p.value = Math.min(b.max, Math.max(b.min, x));
+      const published = roundProcess(p.value);
+      if (!Object.is(published, this.getState(p.component, b.state))) {
+        this.write(p.component, b.state, published, 'engine');
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Fração de acionamento (0..1) de uma entrada de processo. */
+  private inputFraction(component: string, inp: ProcessBehavior['inputs'][number]): number {
+    if (inp.state === undefined) return 1;
+    const v = this.getState(component, inp.state);
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    const ctl = this.getStateDef(component, inp.state)?.control;
+    const lo = inp.min ?? ctl?.min ?? 0;
+    const hi = inp.max ?? ctl?.max ?? 1;
+    if (!Number.isFinite(v) || hi === lo) return 0;
+    return Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
   }
 
   /** Troca o programa de um CLP (compila; lança PlcCompileError se inválido). */
@@ -437,6 +515,16 @@ export class Simulation {
             const cpu = this.moduleOf.get(cid);
             const p = cpu ? this.plcs.get(cpu) : undefined;
             propose(cid, b.poweredState, !!p && this.getState(cpu!, p.behavior.poweredState) === true);
+          } else if (b.type === 'threshold') {
+            const x = this.getState(cid, b.input) as number;
+            const at = typeof b.at === 'number' ? b.at : (this.getState(cid, b.at) as number);
+            const h = b.hysteresis ?? 0;
+            const on = this.getState(cid, b.state) === true;
+            let next = false;
+            if (Number.isFinite(x) && Number.isFinite(at)) {
+              next = b.mode === 'above' ? x >= (on ? at - h : at) : x <= (on ? at + h : at);
+            }
+            propose(cid, b.state, next);
           } else if (b.type === 'analog-meter') {
             const v = this.analogAt(this.nets, term(cid, b.terminals[0]), uf.find(term(cid, b.terminals[1])), b.signal);
             propose(cid, b.state, v === null ? Number.NaN : Math.round(v * 1000) / 1000);
@@ -534,6 +622,16 @@ export class Simulation {
           case 'analog-source':
             analogSources.push({ component: cid, sig: b.terminals[0], com: b.terminals[1], signal: b.signal, value: this.getState(cid, b.state) as number });
             break;
+          case 'analog-transmitter': {
+            const x = this.getState(cid, b.state) as number;
+            const lo = Math.min(b.outMin, b.outMax);
+            const hi = Math.max(b.outMin, b.outMax);
+            const lin = b.outMin + ((x - b.rangeMin) * (b.outMax - b.outMin)) / (b.rangeMax - b.rangeMin);
+            // sem valor válido: 0 (em 4–20 mA, falha NAMUR)
+            const value = Number.isFinite(lin) ? Math.min(hi, Math.max(lo, lin)) : 0;
+            analogSources.push({ component: cid, sig: b.terminals[0], com: b.terminals[1], signal: b.signal, value });
+            break;
+          }
           case 'plc-runtime': {
             // saídas tipo fonte (PNP): Q ligado conecta o borne ao + de alimentação
             const plc = this.plcs.get(cid);
@@ -565,6 +663,10 @@ export class Simulation {
     const change: StateChange = { component, state, value, previous, source };
     this.listeners.forEach((l) => l(change));
   }
+}
+
+function roundProcess(v: number): number {
+  return Math.round(v * PROCESS_STATE_DECIMALS) / PROCESS_STATE_DECIMALS;
 }
 
 function dedupe(faults: Fault[]): Fault[] {

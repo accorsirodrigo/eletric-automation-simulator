@@ -483,3 +483,16 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .ld-pal { min-height: 44px; }
   .ld-add { min-width: 44px; min-height: 44px; }
 }
+
+/* processo simulado (face genérica do behavior process) */
+.process-face { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.process-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: #94a3b8; }
+.process-head b { font-size: 15px; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+.process-head small { font-size: 10px; color: #94a3b8; }
+.process-track { position: relative; height: 12px; border-radius: 4px; background: #1b2638; overflow: hidden; }
+.process-fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #38bdf8); transition: width .2s; opacity: .6; }
+.process-fill.live { opacity: 1; }
+.process-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #f8fafc88; }
+.process-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.process-chip { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: #1b2638; color: #64748b; }
+.process-chip.on { background: #f59e0b; color: #111827; }

@@ -34,9 +34,13 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   const isPlc = m.behaviors.some((b) => b.type === 'plc-runtime');
   const hasSlider = (m.states ?? []).some((s) => s.control?.kind === 'slider');
   const hasSelector = (m.states ?? []).some((s) => s.control?.kind === 'selector');
+  const hasProcess = m.behaviors.some((b) => b.type === 'process');
+  const sliders = (m.states ?? []).filter((s) => s.control?.kind === 'slider').length;
+  const meters = m.behaviors.filter((b) => b.type === 'analog-meter').length;
 
-  const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0);
-  const h = isPlc ? 172 : hasSlider ? 128 : 118;
+  const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0, hasProcess ? 190 : 0);
+  // processo: barra + chaves de estado + indicadores + sliders
+  const h = isPlc ? 172 : hasProcess ? 150 + meters * 22 + sliders * 40 : hasSlider ? 128 : 118;
 
   const row = (list: TerminalDef[], side: 'top' | 'bottom'): TerminalPoint[] => {
     const span = (list.length - 1) * TERMINAL_SPACING;

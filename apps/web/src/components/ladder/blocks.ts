@@ -13,7 +13,7 @@ export const CONTACTS: { kind: ContactKind; symbol: string; label: string; help:
   { kind: 'nc', symbol: '┤/├', label: 'NF', help: 'Contato normalmente fechado: conduz com o bit em 0.' },
   { kind: 'p', symbol: '┤P├', label: 'Borda ↑', help: 'Conduz só na varredura em que o bit vai de 0 para 1.' },
   { kind: 'n', symbol: '┤N├', label: 'Borda ↓', help: 'Conduz só na varredura em que o bit vai de 1 para 0.' },
-  { kind: 'compare', symbol: '┤≥├', label: 'Compara', help: 'Compara um valor numérico (AI, MW, AQ, T.ET, C.CV) com constante ou outro valor.' },
+  { kind: 'compare', symbol: '┤≥├', label: 'Compara', help: 'Compara um valor numérico (AI, MW, MD, AQ, T.ET, C.CV) com constante ou outro valor.' },
 ];
 
 export const BLOCKS: Record<OutKind, { symbol: string; label: string; help: string }> = {
@@ -26,7 +26,7 @@ export const BLOCKS: Record<OutKind, { symbol: string; label: string; help: stri
   ctu: { symbol: 'CTU', label: 'Contador crescente', help: 'Conta bordas da rede; Q = CV ≥ PV; R zera.' },
   ctd: { symbol: 'CTD', label: 'Contador decrescente', help: 'Desconta bordas da rede; Q = CV ≤ 0; LD carrega PV.' },
   ctud: { symbol: 'CTUD', label: 'Contador crescente/decrescente', help: 'Rede = CU; CD, R e LD por bits; Q (QU) = CV ≥ PV.' },
-  move: { symbol: 'MOVE', label: 'Mover', help: 'Copia um valor para MW/AQ com a rede verdadeira.' },
+  move: { symbol: 'MOVE', label: 'Mover', help: 'Copia um valor para MW/MD/AQ com a rede verdadeira.' },
   add: { symbol: 'ADD', label: 'Somar', help: 'Destino = IN1 + IN2 (EN = rede).' },
   sub: { symbol: 'SUB', label: 'Subtrair', help: 'Destino = IN1 − IN2 (EN = rede).' },
   mul: { symbol: 'MUL', label: 'Multiplicar', help: 'Destino = IN1 × IN2 (EN = rede).' },
@@ -47,7 +47,7 @@ export const BLOCK_GROUPS: { title: string; kinds: OutKind[] }[] = [
 
 /** Blocos disponíveis neste CLP (ex.: sem contadores no manifesto → sem CTU). */
 export function blockAvailable(kind: OutKind, s: PlcAddressSpace): boolean {
-  const numericOut = (s.words?.length ?? 0) + (s.analogOut?.length ?? 0) > 0;
+  const numericOut = (s.words?.length ?? 0) + (s.reals?.length ?? 0) + (s.analogOut?.length ?? 0) > 0;
   switch (kind) {
     case 'ton':
     case 'tof':
@@ -73,6 +73,7 @@ export function numericAddresses(s: PlcAddressSpace): string[] {
   return [
     ...s.analog,
     ...(s.words ?? []),
+    ...(s.reals ?? []),
     ...(s.analogOut ?? []),
     ...s.timers.map((t) => `${t}.ET`),
     ...(s.counters ?? []).map((c) => `${c}.CV`),
@@ -82,7 +83,7 @@ export function numericAddresses(s: PlcAddressSpace): string[] {
 
 export const bitAddresses = (s: PlcAddressSpace) => [...s.inputs, ...s.outputs, ...s.memory, ...s.timers, ...(s.counters ?? [])];
 export const writableBits = (s: PlcAddressSpace) => [...s.outputs, ...s.memory];
-export const numericTargets = (s: PlcAddressSpace) => [...(s.words ?? []), ...(s.analogOut ?? [])];
+export const numericTargets = (s: PlcAddressSpace) => [...(s.words ?? []), ...(s.reals ?? []), ...(s.analogOut ?? [])];
 
 /** Primeiro endereço ainda não usado como saída/instância (evita "usado em mais de um lugar"). */
 function firstFree(list: string[], used: Set<string>): string {

@@ -21,6 +21,8 @@ export type BoolExpr =
 export type NumExpr =
   | { k: 'ana'; addr: string }
   | { k: 'word'; addr: string }
+  /** Memória REAL (float32) MDx. */
+  | { k: 'real'; addr: string }
   | { k: 'aq'; addr: string }
   | { k: 'et'; addr: string }
   /** Valor atual (CV) de um contador. */
@@ -36,9 +38,9 @@ export type NumExpr =
 export type TimerKind = 'ton' | 'tof' | 'tp';
 export type CounterKind = 'ctu' | 'ctd' | 'ctud';
 
-/** Destino numérico: word MW (INT16 saturado) ou saída analógica AQ (unidade de engenharia). */
+/** Destino numérico: word MW (INT16 saturado), REAL MD (float32) ou saída analógica AQ (unidade de engenharia). */
 export interface NumTarget {
-  k: 'word' | 'aq';
+  k: 'word' | 'real' | 'aq';
   addr: string;
 }
 
@@ -69,6 +71,8 @@ export type Stmt =
   | { k: 'assignNum'; addr: string; e: NumExpr }
   /** Saída analógica AQ: valor em unidade de engenharia (sem arredondar). */
   | { k: 'assignAq'; addr: string; e: NumExpr }
+  /** Memória REAL MD: arredonda para float32 (sem saturar em INT16). */
+  | { k: 'assignReal'; addr: string; e: NumExpr }
   | { k: 'set'; addr: string; e: BoolExpr }
   | { k: 'reset'; addr: string; e: BoolExpr }
   /** Temporizador; pt = tempo programado em ms (constante ou expressão, ex.: MW3). */
@@ -94,6 +98,8 @@ export interface PlcAddressSpace {
   timers: string[];
   /** Words INT16 MW0.. (opcional). */
   words?: string[];
+  /** Memórias REAL (float32) MD0.. (opcional). */
+  reals?: string[];
   /** Saídas analógicas AQ0.. (opcional). */
   analogOut?: string[];
   /** Contadores C0.. (opcional). */
@@ -127,6 +133,7 @@ export class AddressChecker {
   private readonly timers: Set<string>;
   private readonly analog: Set<string>;
   private readonly words: Set<string>;
+  private readonly reals: Set<string>;
   private readonly aq: Set<string>;
   private readonly counters: Set<string>;
   private readonly pids: Set<string>;
@@ -139,6 +146,7 @@ export class AddressChecker {
     this.timers = new Set(space.timers);
     this.analog = new Set(space.analog);
     this.words = new Set(space.words ?? []);
+    this.reals = new Set(space.reals ?? []);
     this.aq = new Set(space.analogOut ?? []);
   }
 
@@ -149,9 +157,12 @@ export class AddressChecker {
   isWord(a: string) {
     return this.words.has(a);
   }
-  /** Valor numérico legível: analógica ou word. */
+  isReal(a: string) {
+    return this.reals.has(a);
+  }
+  /** Valor numérico legível: analógica, word, REAL ou saída analógica. */
   isNumeric(a: string) {
-    return this.analog.has(a) || this.words.has(a) || this.aq.has(a);
+    return this.analog.has(a) || this.words.has(a) || this.reals.has(a) || this.aq.has(a);
   }
 
   isBit(a: string) {
@@ -174,7 +185,7 @@ export class AddressChecker {
   }
 
   /**
-   * Operando numérico legível por nome: AIx, MWx, AQx, Tx.ET, Cx.CV ou
+   * Operando numérico legível por nome: AIx, MWx, MDx, AQx, Tx.ET, Cx.CV ou
    * PIDx.OUT. Retorna undefined se não for um valor numérico deste CLP.
    */
   numeric(a: string): NumExpr | undefined {
@@ -182,6 +193,7 @@ export class AddressChecker {
     if (member === undefined) {
       if (this.analog.has(a)) return { k: 'ana', addr: a };
       if (this.words.has(a)) return { k: 'word', addr: a };
+      if (this.reals.has(a)) return { k: 'real', addr: a };
       if (this.aq.has(a)) return { k: 'aq', addr: a };
       return undefined;
     }
@@ -191,9 +203,10 @@ export class AddressChecker {
     return undefined;
   }
 
-  /** Destino numérico gravável (MWx ou AQx). */
+  /** Destino numérico gravável (MWx, MDx ou AQx). */
   numTarget(a: string): NumTarget | undefined {
     if (this.words.has(a)) return { k: 'word', addr: a };
+    if (this.reals.has(a)) return { k: 'real', addr: a };
     if (this.aq.has(a)) return { k: 'aq', addr: a };
     return undefined;
   }
@@ -201,7 +214,7 @@ export class AddressChecker {
   describe(): string {
     const s = this.space;
     const r = (xs: string[]) => (xs.length ? `${xs[0]}..${xs[xs.length - 1]}` : '—');
-    return `entradas ${r(s.inputs)}, saídas ${r(s.outputs)}, memórias ${r(s.memory)}, words ${r(s.words ?? [])}, temporizadores ${r(s.timers)}${s.counters?.length ? `, contadores ${r(s.counters)}` : ''}${s.pids?.length ? `, PID ${r(s.pids)}` : ''}, analógicas ${r(s.analog)}${s.analogOut?.length ? `, saídas analógicas ${r(s.analogOut)}` : ''}`;
+    return `entradas ${r(s.inputs)}, saídas ${r(s.outputs)}, memórias ${r(s.memory)}, words ${r(s.words ?? [])}${s.reals?.length ? `, REAL ${r(s.reals)}` : ''}, temporizadores ${r(s.timers)}${s.counters?.length ? `, contadores ${r(s.counters)}` : ''}${s.pids?.length ? `, PID ${r(s.pids)}` : ''}, analógicas ${r(s.analog)}${s.analogOut?.length ? `, saídas analógicas ${r(s.analogOut)}` : ''}`;
   }
 }
 

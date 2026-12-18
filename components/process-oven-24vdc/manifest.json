@@ -1,0 +1,214 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "process-oven-24vdc",
+  "name": "Forno elétrico simulado (resistência 24 Vcc / 0–10 V)",
+  "version": "1.0.0",
+  "category": "Processos",
+  "prefix": "FO",
+  "description": "Forno com resistência comandada por SSR 24 Vcc (liga/desliga) ou por sinal 0–10 V (potência proporcional), perda para o ambiente (25 °C), termostato ajustável com contato reversível e transmissor de temperatura 4–20 mA (0–300 °C).",
+  "documentation": "./docs.md",
+  "terminals": [
+    {
+      "id": "R",
+      "role": "load",
+      "description": "Comando da resistência (SSR) — Com +24 V em R e 0 V em M a resistência liga em potência total.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "Y",
+      "role": "signal",
+      "description": "Potência proporcional — Sinal 0–10 V (0 = desligada, 10 V = 100 %) para controlador de potência/tiristor; ligue numa AQ de tensão.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "M",
+      "role": "power",
+      "description": "Comum 0 V — Retorno do comando R e referência (COM) de Y e do transmissor TT.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "11",
+      "role": "contact",
+      "description": "Comum do termostato — Ligue ao +24 V (ou em série com o comando da resistência).",
+      "position": {
+        "x": 0.2,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "12",
+      "role": "contact",
+      "description": "Termostato NF — Fechado com 11 abaixo do ajuste; abre ao atingir o ajuste (fecha de novo 5 °C abaixo).",
+      "position": {
+        "x": 0.4,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "14",
+      "role": "contact",
+      "description": "Termostato NA — Fecha com 11 ao atingir a temperatura ajustada.",
+      "position": {
+        "x": 0.6,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "TT",
+      "role": "signal",
+      "description": "Transmissor de temperatura — Sinal 4–20 mA para 0–300 °C; ligue numa entrada AI de corrente (COM em M).",
+      "position": {
+        "x": 0.8,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "temperature",
+      "type": "number",
+      "default": 25,
+      "label": "Temperatura (°C)"
+    },
+    {
+      "id": "heater",
+      "type": "boolean",
+      "default": false,
+      "label": "Resistência ligada (SSR)"
+    },
+    {
+      "id": "power",
+      "type": "number",
+      "default": 0,
+      "label": "Potência comandada (V)"
+    },
+    {
+      "id": "setpoint",
+      "type": "number",
+      "default": 150,
+      "label": "Ajuste do termostato",
+      "control": {
+        "kind": "slider",
+        "min": 50,
+        "max": 300,
+        "step": 5,
+        "unit": "°C"
+      }
+    },
+    {
+      "id": "hot",
+      "type": "boolean",
+      "default": false,
+      "label": "Termostato atuado"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "R",
+        "M"
+      ],
+      "state": "heater",
+      "ratedVoltage": 24
+    },
+    {
+      "type": "analog-meter",
+      "signal": "voltage",
+      "terminals": [
+        "Y",
+        "M"
+      ],
+      "state": "power",
+      "min": 0,
+      "max": 10,
+      "unit": "V"
+    },
+    {
+      "type": "process",
+      "model": "first-order",
+      "state": "temperature",
+      "label": "Temperatura",
+      "min": 0,
+      "max": 400,
+      "unit": "°C",
+      "timeConstantS": 60,
+      "base": 25,
+      "inputs": [
+        {
+          "state": "heater",
+          "gain": 300,
+          "label": "Resistência via SSR (+300 °C)"
+        },
+        {
+          "state": "power",
+          "min": 0,
+          "max": 10,
+          "gain": 300,
+          "label": "Potência 0–10 V (até +300 °C)"
+        }
+      ]
+    },
+    {
+      "type": "threshold",
+      "input": "temperature",
+      "state": "hot",
+      "mode": "above",
+      "at": "setpoint",
+      "hysteresis": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "11",
+        "12"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "hot"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "11",
+        "14"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "hot"
+    },
+    {
+      "type": "analog-transmitter",
+      "signal": "current",
+      "terminals": [
+        "TT",
+        "M"
+      ],
+      "state": "temperature",
+      "rangeMin": 0,
+      "rangeMax": 300,
+      "outMin": 4,
+      "outMax": 20
+    }
+  ],
+  "appearance": {
+    "widthMm": 120,
+    "heightMm": 160,
+    "mount": "free",
+    "bodyColor": "#9a3412",
+    "indicatorState": "heater",
+    "indicatorColor": "#f97316"
+  },
+  "schematic": {
+    "load": "generic",
+    "actuator": "thermal"
+  }
+}
