@@ -5,36 +5,67 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 
 > Produto didático/virtual. Simulação **lógica** (não calcula corrente/impedância). Não é ECAD certificado nem sistema de segurança.
 
-## Estado atual (F0/F1)
+**Versão publicada:** https://accorsirodrigo.github.io/eletric-automation-simulator/ (atualizada a cada merge na `main`).
 
-| Item | Status |
+## O que já faz
+
+| Área | Recursos |
 |---|---|
-| Monorepo npm workspaces + TypeScript | ✅ |
-| `@quadrolab/core` — contratos, JSON Schema, registry, validação de projeto | ✅ |
-| `@quadrolab/engine` — engine headless (selo, curto, oscilação, potenciais) | ✅ |
-| Sinaleiros vermelho/amarelo como variantes só de manifesto | ✅ |
-| Trifásico: fonte 3~, motor com sentido de giro, curto entre fases | ✅ |
-| Importador de projetos v0.5 (`npm run import:v05`) | ✅ |
-| Variante de relé carregada em runtime sem mudar código | ✅ (teste) |
-| `@quadrolab/modbus` — Modbus TCP: mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless | ✅ |
-| `apps/web` — interface web: bancada, fios, simulação ao vivo, editor de CLP (ST/Ladder), mobile | ✅ |
-| `@quadrolab/plc` — CLP com Ladder + Structured Text, TON/TOF, analógicas 0–10 V / 4–20 mA, tempo virtual | ✅ |
-| Todos os 23 tipos do protótipo 0.5 migrados (incluindo programa Ladder do CLP) | ✅ |
+| Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação), trifásico com sentido de giro, ficha ⓘ de cada componente, funciona no celular |
+| Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
+| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
+| IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
+| Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
+| SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 
 ## Começando
 
 ```bash
 npm install
 npm run dev            # interface web em http://localhost:5173
-npm run build          # gera apps/web/dist (site estático: Cloudflare Pages, Vercel, GitHub Pages…)
-npm run check          # typecheck + valida manifestos/projetos + testes
-npm run bridge              # Modbus TCP :5020 ligado à interface web (botão "Modbus" → Conectar)
-npm run modbus:demo:clp     # Modbus TCP :5020 sem interface — exemplo de CLP em ST
-npm run modbus -- run <projeto.json> [--host 0.0.0.0]
+npm run build          # gera apps/web/dist (site estático: GitHub Pages, Cloudflare Pages, Vercel…)
+npm run preview        # serve o build localmente
+npm run check          # typecheck + valida manifestos/projetos + testes (rode antes de abrir PR)
 npm run import:v05 -- quadro-lab-projeto.json   # converte projeto salvo no protótipo 0.5
 ```
 
-Mapa padrão do CLP (Unit 1): I → discrete inputs 0+, Q → coils 0+, M → coils 100+, MW → holding 0+, AI → input 0+ (0–27648) e 100+ (float32). Detalhes em [docs/MODBUS.md](docs/MODBUS.md). IHM em janela separada: [docs/HMI.md](docs/HMI.md). Módulos de expansão (DI/DO/AI/AQ): [docs/PLC.md](docs/PLC.md#módulos-de-expansão). Exemplo de SCADA em Rust: [clients/rust-scada](clients/rust-scada).
+### Modbus (SCADA, IHM, software próprio)
+
+```bash
+npm run bridge                                   # Modbus TCP em 127.0.0.1:5020 ligado à interface web
+npm run bridge -- --host 0.0.0.0                 # aceita SCADA de outra máquina (libere a porta no firewall)
+npm run bridge -- --port 502                     # porta padrão Modbus (pode exigir administrador)
+npm run bridge -- --allow-origin https://accorsirodrigo.github.io   # usar a versão publicada com o bridge local
+npm run modbus -- run <projeto.json> [--host 0.0.0.0]              # CLP no terminal, sem navegador
+npm run modbus:demo:clp                          # idem, com o exemplo de CLP em ST
+```
+
+Com o `bridge`: na interface, clique em **Modbus → Conectar** e depois em **▶ Simular**. Sem uma aba conectada ou com a simulação parada, o Modbus responde com a exceção 0x0B. A versão publicada só conecta no bridge com `--allow-origin`. Se o navegador pedir acesso à rede local, permita.
+
+Mapa padrão do CLP (Unit 1, endereços base 0):
+
+| Área | Modbus |
+|---|---|
+| Entradas I | discrete inputs 0+ |
+| Saídas Q | coils 0+ (só leitura) |
+| Memórias M (comandos do SCADA) | coils 100+ |
+| Words MW (setpoints) | holding registers 0+ |
+| AI | input registers 0+ (bruto 0–27648) e 100+ (float32) |
+| Tempo decorrido dos temporizadores | input registers 200+ (uint32 ms) |
+| AQ | input registers 300+ (float32) |
+| Valor dos contadores (CV) | input registers 400+ (int16) |
+| PID (SP, PV, saída) | input registers 500+ (float32, 6 registradores por malha) |
+
+Com módulos de expansão, as áreas crescem na mesma ordem dos endereços do programa. Detalhes em [docs/MODBUS.md](docs/MODBUS.md).
+
+### SCADA de exemplo em Rust
+
+```bash
+cd clients/rust-scada
+cargo run --release -- 127.0.0.1 5020 1    # abre a interface já conectada
+cargo run --example probe                  # teste sem interface: imprime um ciclo de leitura
+```
 
 ## Estrutura
 
@@ -46,6 +77,9 @@ packages/
   engine/    simulação headless (roda em Node, Web Worker, bridge) + tempo virtual
   plc/       CLP: IR comum, compiladores Ladder e ST, runtime de varredura
   modbus/    mapa e modelo Modbus (portáveis) + servidor TCP, bridge WebSocket e CLI (Node)
+  hmi/       IHM: tags, planejamento de leituras e gerador de telas
+clients/
+  rust-scada/  SCADA de exemplo em Rust (egui + tokio-modbus), fora dos workspaces npm
 components/<id>/   manifest.json + docs.md   ← adicionar componente = adicionar pasta
 examples/          projetos de exemplo (*.project.json)
 schemas/           JSON Schema gerado (para validação no editor)
@@ -58,6 +92,6 @@ docs/              arquitetura, SDK de componentes, Modbus, ADRs, roadmap
 1. [AGENTS.md](AGENTS.md) — regras para quem (humano ou IA) desenvolve aqui
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 3. [docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md)
-4. [docs/PLC.md](docs/PLC.md) e [docs/MODBUS.md](docs/MODBUS.md)
+4. [docs/PLC.md](docs/PLC.md), [docs/MODBUS.md](docs/MODBUS.md) e [docs/HMI.md](docs/HMI.md)
 5. [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/adr/](docs/adr/)
 6. [QUADROLAB-1.0-HANDOFF.md](QUADROLAB-1.0-HANDOFF.md) — contexto vindo do protótipo

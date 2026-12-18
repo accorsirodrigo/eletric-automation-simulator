@@ -18,6 +18,7 @@ Vale para pessoas e agentes (Claude, Codex etc.).
 - Novo behavior na engine → teste unitário + atualização do schema (`core/src/schema.ts`), dos tipos e de `docs/COMPONENT-SDK.md`.
 - Novo componente → `components/<id>/manifest.json` + `docs.md`; deve passar em `npm run validate:components`. Se compuser behaviors existentes, **não deve exigir mudança de código**.
 - Decisão arquitetural relevante → novo ADR em `docs/adr/`.
+- Novo comando, script, opção de CLI, recurso visível ou mudança no mapa Modbus → atualizar o `README.md` (e o doc específico) **no mesmo PR**.
 - Não editar `prototype/`.
 - Não publicar, fazer push, configurar serviços pagos ou adicionar segredos sem pedido explícito.
 - Não instalar dependências "para o futuro"; só quando a fase precisar.
