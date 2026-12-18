@@ -11,19 +11,10 @@ import { DEFAULT_BRIDGE_URL } from '../sim/useSimulation';
 import { HmiWidgetView } from './HmiWidget';
 import { resolveTag, useHmiLink } from './useHmiLink';
 
-import { CHANNEL, PROJECT_KEY, type ChannelMsg } from '../sync';
+import { CHANNEL, loadSavedProject, saveProject, type ChannelMsg } from '../sync';
 const W = 1024;
 const H = 600;
 
-
-function loadProject(): Project | undefined {
-  try {
-    const s = localStorage.getItem(PROJECT_KEY);
-    return s ? (JSON.parse(s) as Project) : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const DEFAULTS: Record<HmiWidgetType, Partial<HmiWidget>> = {
   button: { w: 160, h: 72, label: 'Botão', tag: { table: 'coil', address: 100, type: 'bool' } },
@@ -48,7 +39,8 @@ const TYPE_LABEL: Record<HmiWidgetType, string> = {
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 export function HmiApp() {
-  const [project, setProject] = useState<Project | undefined>(loadProject);
+  const [project, setProject] = useState<Project | undefined>();
+  const projectId = useRef<string>(undefined);
   const [screenId, setScreenId] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string>();
@@ -65,16 +57,23 @@ export function HmiApp() {
   useEffect(() => {
     const ch = new BroadcastChannel(CHANNEL);
     channel.current = ch;
+    let live = false;
     ch.onmessage = (e: MessageEvent<ChannelMsg>) => {
-      if (e.data.t === 'project') setProject(e.data.project);
+      if (e.data.t === 'project') {
+        live = true;
+        projectId.current = e.data.id;
+        setProject(e.data.project);
+      }
     };
     ch.postMessage({ t: 'hello-hmi' } satisfies ChannelMsg);
-    const onStorage = (e: StorageEvent) => e.key === PROJECT_KEY && setProject(loadProject());
-    window.addEventListener('storage', onStorage);
-    return () => {
-      ch.close();
-      window.removeEventListener('storage', onStorage);
-    };
+    // sem a janela principal aberta: último projeto salvo neste navegador
+    void loadSavedProject().then((saved) => {
+      if (saved && !live) {
+        projectId.current = saved.id;
+        setProject(saved.project);
+      }
+    });
+    return () => ch.close();
   }, []);
 
   const hmi = project?.hmi;
@@ -88,11 +87,7 @@ export function HmiApp() {
       setProject((p) => {
         if (!p) return p;
         const np = { ...p, hmi: next };
-        try {
-          localStorage.setItem(PROJECT_KEY, JSON.stringify(np));
-        } catch {
-          /* sem armazenamento */
-        }
+        if (projectId.current) void saveProject(projectId.current, np);
         return np;
       });
       channel.current?.postMessage({ t: 'hmi', hmi: next } satisfies ChannelMsg);

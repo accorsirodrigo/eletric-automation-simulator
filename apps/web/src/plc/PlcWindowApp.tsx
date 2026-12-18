@@ -23,7 +23,7 @@ function takeDraft(tag: string): PlcProgram | undefined {
 }
 
 export function PlcWindowApp({ tag }: { tag: string }) {
-  const [project, setProject] = useState<Project | undefined>(loadSavedProject);
+  const [project, setProject] = useState<Project | undefined>();
   const [live, setLive] = useState<{ running: boolean; plc: Record<string, PlcMemorySnapshot> }>({ running: false, plc: {} });
   const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState<{ text: string; kind: 'ok' | 'error' }>();
@@ -50,7 +50,15 @@ export function PlcWindowApp({ tag }: { tag: string }) {
       }
     };
     ch.postMessage({ t: 'hello-plc', tag } satisfies ChannelMsg);
-    return () => ch.close();
+    // sem a janela principal: último projeto salvo (a mensagem ao vivo tem prioridade)
+    let alive = true;
+    void loadSavedProject().then((saved) => {
+      if (alive && saved) setProject((cur) => cur ?? saved.project);
+    });
+    return () => {
+      alive = false;
+      ch.close();
+    };
   }, [tag]);
 
   // limpa a mensagem de sucesso depois de alguns segundos

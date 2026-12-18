@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PROJECT_FORMAT_VERSION, type Project } from '@quadrolab/core';
 import { examples } from './catalog';
+import { newProjectId, type ProjectRepository, type StorageBackend } from './persistence/repository';
 
-const STORAGE_KEY = 'quadrolab:project:v1';
 const HISTORY_LIMIT = 80;
 
 export function emptyProject(): Project {
@@ -15,47 +15,89 @@ export function emptyProject(): Project {
   };
 }
 
-function initial(): Project {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved) as Project;
-  } catch {
-    /* armazenamento indisponível */
-  }
+/** Projeto mostrado na primeira visita (nada salvo ainda). */
+export function welcomeProject(): Project {
   return structuredClone(examples.find((e) => e.file === 'partida-direta-trifasica')?.project ?? emptyProject());
 }
 
 export interface ProjectStore {
   project: Project;
+  /** Id do projeto salvo; indefinido enquanto um exemplo/quadro novo não foi alterado. */
+  projectId: string | undefined;
   /** Altera o projeto registrando histórico (desfazer). */
   update(fn: (draft: Project) => void): void;
-  /** Substitui o projeto inteiro (abrir/importar). */
-  replace(p: Project): void;
+  /**
+   * Troca o projeto aberto (lista de projetos, exemplo, novo, arquivo). Zera o histórico.
+   * Sem `id`, o projeto só ganha lugar na lista quando for alterado — ou já, com `persist`.
+   */
+  load(id: string | undefined, p: Project, opts?: { persist?: boolean }): void;
   undo(): void;
   redo(): void;
   canUndo: boolean;
   canRedo: boolean;
   saveStatus: string;
+  /** Tipo de armazenamento em uso. */
+  storageKind: StorageBackend['kind'];
 }
 
-export function useProjectStore(): ProjectStore {
-  const [project, setProject] = useState<Project>(initial);
+export function useProjectStore(repo: ProjectRepository, initial: { id?: string; project: Project }): ProjectStore {
+  const [project, setProject] = useState<Project>(initial.project);
+  const [projectId, setProjectId] = useState<string | undefined>(initial.id);
+  const idRef = useRef<string | undefined>(initial.id);
   const past = useRef<Project[]>([]);
   const future = useRef<Project[]>([]);
+  // só salva depois de uma alteração (abrir exemplo/novo não cria entrada na lista)
+  const dirty = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [, force] = useState(0);
-  const [saveStatus, setSaveStatus] = useState('');
+  const [saveStatus, setSaveStatus] = useState(initial.id ? savedLabel(repo) : '');
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-        setSaveStatus('Salvo neste navegador');
-      } catch {
-        setSaveStatus('Armazenamento indisponível');
+  const persist = useCallback(
+    (p: Project) => {
+      let id = idRef.current;
+      if (!id) {
+        id = newProjectId();
+        idRef.current = id;
+        setProjectId(id);
       }
+      const target = id;
+      // gravações em fila: a última sempre vence
+      queue.current = queue.current
+        .then(async () => {
+          await repo.save(target, p);
+          await repo.setCurrent(target);
+          setSaveStatus(savedLabel(repo));
+        })
+        .catch((e: unknown) => {
+          console.error(e);
+          setSaveStatus(e instanceof DOMException && e.name === 'QuotaExceededError' ? 'Sem espaço para salvar neste navegador' : 'Não foi possível salvar');
+        });
+    },
+    [repo],
+  );
+
+  const latest = useRef(project);
+  latest.current = project;
+  useEffect(() => {
+    if (!dirty.current) return;
+    const t = setTimeout(() => {
+      dirty.current = false;
+      persist(project);
     }, 300);
     return () => clearTimeout(t);
-  }, [project]);
+  }, [project, persist]);
+
+  // aba escondida/fechando: grava o que estiver pendente
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === 'hidden' && dirty.current) {
+        dirty.current = false;
+        persist(latest.current);
+      }
+    };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, [persist]);
 
   const update = useCallback((fn: (draft: Project) => void) => {
     setProject((prev) => {
@@ -66,17 +108,31 @@ export function useProjectStore(): ProjectStore {
       future.current = [];
       return next;
     });
+    dirty.current = true;
     force((x) => x + 1);
   }, []);
 
-  const replace = useCallback((p: Project) => {
-    setProject((prev) => {
-      past.current.push(prev);
+  const load = useCallback(
+    (id: string | undefined, p: Project, opts?: { persist?: boolean }) => {
+      const next = structuredClone(p);
+      past.current = [];
       future.current = [];
-      return structuredClone(p);
-    });
-    force((x) => x + 1);
-  }, []);
+      dirty.current = false;
+      idRef.current = id;
+      setProjectId(id);
+      setProject(next);
+      if (id) {
+        void repo.setCurrent(id).catch(() => undefined);
+        setSaveStatus(savedLabel(repo));
+      } else if (opts?.persist) {
+        persist(next);
+      } else {
+        setSaveStatus('Não salvo — será salvo ao editar');
+      }
+      force((x) => x + 1);
+    },
+    [repo, persist],
+  );
 
   const undo = useCallback(() => {
     setProject((cur) => {
@@ -85,6 +141,7 @@ export function useProjectStore(): ProjectStore {
       future.current.push(cur);
       return prev;
     });
+    dirty.current = true;
     force((x) => x + 1);
   }, []);
 
@@ -95,10 +152,26 @@ export function useProjectStore(): ProjectStore {
       past.current.push(cur);
       return next;
     });
+    dirty.current = true;
     force((x) => x + 1);
   }, []);
 
-  return { project, update, replace, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, saveStatus };
+  return {
+    project,
+    projectId,
+    update,
+    load,
+    undo,
+    redo,
+    canUndo: past.current.length > 0,
+    canRedo: future.current.length > 0,
+    saveStatus,
+    storageKind: repo.backend.kind,
+  };
+}
+
+function savedLabel(repo: ProjectRepository): string {
+  return repo.backend.kind === 'memory' ? 'Armazenamento indisponível — exporte para não perder' : 'Salvo neste navegador';
 }
 
 /** Próxima tag livre para um prefixo (K1, K2...). */

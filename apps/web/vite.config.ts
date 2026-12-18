@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import { serviceWorker } from './pwa/vite-plugin-sw';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
-  plugins: [react()],
+  // serviceWorker: gera dist/sw.js (PWA offline) — ver pwa/ e docs/adr/0007
+  plugins: [react(), serviceWorker(fileURLToPath(new URL('./pwa/sw.template.js', import.meta.url)))],
   // caminhos relativos: o build abre de qualquer subpasta (Cloudflare Pages, GitHub Pages, arquivo local servido)
   base: './',
   server: {

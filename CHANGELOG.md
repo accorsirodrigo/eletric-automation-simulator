@@ -2,6 +2,16 @@
 
 ## Não publicado
 
+### Projetos em IndexedDB e PWA offline (F2.1)
+
+- **Lista de projetos** (botão **Projetos**): vários projetos salvos neste navegador em IndexedDB, com data de alteração, abrir, renomear, duplicar e excluir (com confirmação). Sem o limite de ~5 MB do localStorage e sem travar a UI ao salvar.
+- **Migração automática** do autosave antigo (`quadrolab:project:v1`) na primeira abertura; a chave antiga fica como cópia de segurança.
+- Exemplos e **Novo** só entram na lista quando alterados; **Abrir** (arquivo) salva na hora. Trocar de projeto zera o desfazer.
+- **Fallback** para localStorage quando o IndexedDB não está disponível (ex.: alguns modos privados); `?storage=localstorage` força o fallback.
+- Janelas da IHM (`#hmi`) e do editor do CLP (`#plc=<tag>`) recebem o projeto ao vivo pelo BroadcastChannel e, sem a principal aberta, leem o projeto atual do armazenamento.
+- **PWA offline:** manifest com ícones, service worker gerado no build (sem dependências novas) com pré-cache do app inteiro; funciona sem internet depois da primeira visita, na raiz e no subcaminho do GitHub Pages. Aviso **Nova versão disponível — Recarregar** e botão **⤓ Instalar** quando o navegador oferece.
+- Testes do repositório de projetos (memória e localStorage, migração, cota estourada) em `apps/web/test`. ADR 0007.
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**
