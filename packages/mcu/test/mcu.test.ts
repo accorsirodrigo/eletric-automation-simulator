@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Atmega328p, HexError, UNO_PINS, parseIntelHex, toIntelHex } from '../src';
+import { Atmega328p, HexError, UNO_PINS, firmwareToHex, parseIntelHex, toIntelHex } from '../src';
 import { Asm, IO, MEM } from './asm';
 
 const D13 = UNO_PINS.D13!;
@@ -110,5 +110,45 @@ describe('ATmega328P em tempo virtual', () => {
     mcu.reset();
     expect(mcu.cycles).toBe(0);
     expect(mcu.pinMode(D13)).toBe('input');
+  });
+});
+
+describe('arquivos de firmware (.hex, .bin, .elf)', () => {
+  const prog = () => new Asm().rjmp('s').label('s').sbi(IO.DDRB, 5).sbi(IO.PORTB, 5).label('l').rjmp('l').bytes();
+  const runs = (hex: string) => {
+    const m = new Atmega328p(hex);
+    m.run(0.01);
+    return m.pinMode(D13);
+  };
+
+  it('.hex passa direto e é validado', () => {
+    const hex = toIntelHex(prog());
+    expect(firmwareToHex('x.ino.hex', new TextEncoder().encode(hex))).toBe(hex);
+    expect(() => firmwareToHex('x.hex', new TextEncoder().encode(':zz'))).toThrow(HexError);
+  });
+
+  it('.bin vira HEX e roda; sem tabela de vetores é recusado', () => {
+    expect(runs(firmwareToHex('x.bin', prog()))).toBe('output-high');
+    expect(() => firmwareToHex('foto.bin', new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toThrow(/tabela de vetores/);
+    expect(() => firmwareToHex('x.bin', new Uint8Array(40000))).toThrow(/maior que a flash/);
+  });
+
+  it('.elf (AVR, PT_LOAD na flash) vira HEX e roda; outra arquitetura é recusada', () => {
+    const code = prog();
+    const elf = new Uint8Array(52 + 32 + code.length);
+    const v = new DataView(elf.buffer);
+    elf.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1]);
+    v.setUint16(18, 83, true); // EM_AVR
+    v.setUint32(28, 52, true); // e_phoff
+    v.setUint16(42, 32, true); // e_phentsize
+    v.setUint16(44, 1, true); // e_phnum
+    v.setUint32(52, 1, true); // PT_LOAD
+    v.setUint32(56, 84, true); // p_offset
+    v.setUint32(64, 0, true); // p_paddr
+    v.setUint32(68, code.length, true); // p_filesz
+    elf.set(code, 84);
+    expect(runs(firmwareToHex('sketch.ino.elf', elf))).toBe('output-high');
+    v.setUint16(18, 40, true); // ARM
+    expect(() => firmwareToHex('sketch.elf', elf)).toThrow(/outra arquitetura/);
   });
 });

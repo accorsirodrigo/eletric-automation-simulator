@@ -69,7 +69,10 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
    `McuDialog` (importar os `.hex` com `?raw` no Vite); testes da engine com os sketches reais.
 3. **Desempenho em celular:** abrir um projeto com Arduino num celular de entrada e ver o "simulando · X s"
    acompanhar o relógio (meta ≥ 0,5×).
-4. Ideias anotadas: Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
+4. **Compilar `.ino` (decisão do usuário: avaliar depois):** via bridge local (`npm run bridge`) com `arduino-cli`
+   instalado no PC do usuário, devolvendo o `.hex` — opcional, local-first; exige ADR (o bridge rodaria um
+   compilador). Alternativas descartadas por ora: avr-gcc em WebAssembly (pesado/offline), serviço na nuvem.
+5. Ideias anotadas: Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
 
 ### Pendências / dúvidas em aberto
 
@@ -90,6 +93,10 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: firmware `.bin` e `.elf` (branch `feat/f7-1-formatos`): `firmwareToHex` em
+  `packages/mcu/src/firmware-file.ts` converte para Intel HEX (projeto continua `ihex`); .bin exige tabela de
+  vetores AVR; .elf só AVR (e_machine 83), segmentos PT_LOAD com endereço físico < 0x800000. McuDialog aceita
+  os três. 3 testes novos.
 - 2026-12-18 — Claude: esquema — referência cruzada através do `timer` (`coilStateOf` em
   `packages/core/src/schematic.ts`: contato comandado pela saída de um timer aponta para a bobina do `load`
   em `timer.inputs`). Teste com `partida-temporizada-termico` (falha sem a correção). check: 231 testes.

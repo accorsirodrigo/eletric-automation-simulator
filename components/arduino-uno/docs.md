@@ -7,7 +7,7 @@ isolado do navegador ([ADR 0011](../../docs/adr/0011-firmware-como-dado-em-emula
 ## Como gerar o firmware
 
 Na Arduino IDE, com a placa **Arduino Uno** selecionada: *Sketch → Exportar binário compilado*.
-Use o arquivo `<sketch>.ino.hex` (o **sem** `with_bootloader`). Exemplos prontos em
+Use o arquivo `<sketch>.ino.hex` (o **sem** `with_bootloader`). Também aceita `.bin` (imagem crua da flash) e `.elf` (saída do avr-gcc/PlatformIO); ambos são convertidos para Intel HEX ao carregar. Exemplos prontos em
 `packages/mcu/fixtures/`.
 
 ## Bornes
