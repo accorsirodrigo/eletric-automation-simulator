@@ -287,7 +287,7 @@ function build(project: Project, registry: SchematicRegistry) {
               pins: `${b.terminals[0]}-${b.terminals[1]}`,
               nc: b.normallyClosed,
               actuator: m.schematic?.actuator,
-              ctrl: b.controlledBy,
+              ctrl: coilStateOf(m, b.controlledBy),
               a: [n(b.terminals[0])],
               b: [n(b.terminals[1])],
             },
@@ -633,4 +633,22 @@ export function layoutSchematic(project: Project, registry: SchematicRegistry, o
 /** Modelo paginado do esquema (útil para testes e para outros formatos). */
 export function buildSchematicModel(project: Project, registry: SchematicRegistry, options: SchematicOptions = {}): SchematicModel {
   return layoutSchematic(project, registry, options).model;
+}
+
+/**
+ * Estado da bobina que comanda um contato, para a referência cruzada do esquema. Se o contato é
+ * comandado pela saída de um `timer` (relé temporizador), segue `timer.inputs` até o estado de uma
+ * carga (`load`) do mesmo componente; senão, é o próprio `controlledBy`.
+ */
+function coilStateOf(m: ComponentManifest, controlledBy: string, seen = new Set<string>()): string {
+  if (seen.has(controlledBy)) return controlledBy;
+  seen.add(controlledBy);
+  const timer = m.behaviors.find((b) => b.type === 'timer' && b.output === controlledBy);
+  if (!timer || timer.type !== 'timer') return controlledBy;
+  const loads = new Set(m.behaviors.flatMap((b) => (b.type === 'load' ? [b.state] : [])));
+  for (const input of timer.inputs) {
+    const st = coilStateOf(m, input, seen);
+    if (loads.has(st)) return st;
+  }
+  return controlledBy;
 }

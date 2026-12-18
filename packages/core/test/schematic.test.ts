@@ -146,6 +146,19 @@ describe('esquema em várias folhas', () => {
     expect(sheets[1]).toMatch(/1\.\d+ ←/);
   });
 
+  it('relé temporizador: a bobina lista o contato comandado pelo timer e o contato aponta para a bobina', () => {
+    const p = example('partida-temporizada-termico.project.json');
+    const m = buildSchematicModel(p, registry);
+    const els = m.sections.flatMap((sec) => sec.elements);
+    const coil = els.find((e) => e.device === 'KT1' && e.kind === 'coil')!;
+    const contact = els.find((e) => e.device === 'KT1' && e.kind === 'contact' && e.pins === '15-18')!;
+    expect(coil).toBeDefined();
+    expect(contact).toBeDefined();
+    const sheets = generateSchematicSheetsSvg(p, registry);
+    expect(sheets[coil.sheet - 1]).toContain(`/${contact.ref} 15-18`);
+    expect(sheets[contact.sheet - 1]).toContain(`/${coil.ref} A1-A2`);
+  });
+
   it('cada folha SVG é A3 em mm com moldura e carimbo "Folha n / N"', () => {
     const sheets = generateSchematicSheetsSvg(wideProject(), registry, { date: '2026-12-18', revision: 'B' });
     sheets.forEach((svg, i) => {
