@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { CompareOp, LadderContact, LadderRung, PlcProgram, PlcRuntimeBehavior } from '@quadrolab/core';
-import { PlcCompileError, addressSpaceOf, compileProgram, type PlcAddressSpace, type PlcMemorySnapshot } from '@quadrolab/plc';
+import type { LadderRung, PlcProgram, PlcRuntimeBehavior } from '@quadrolab/core';
+import { PlcCompileError, addressSpaceOf, compileProgram, ladderToSt, type CompileIssue, type PlcMemorySnapshot } from '@quadrolab/plc';
 import { Modal } from './Modal';
 import { PlcMonitor } from './Inspector';
+import { LadderEditor } from './ladder/LadderEditor';
 
 interface Props {
   tag: string;
@@ -15,12 +16,29 @@ interface Props {
 }
 
 const ST_TEMPLATE = `(* Structured Text — QuadroLab
-   Entradas I0.., saídas Q0.., memórias M0.., temporizadores T0..
-   Analógicas AI0 (V) e AI1 (mA). Ver docs/PLC.md *)
+   Entradas I0.., saídas Q0.., memórias M0.., temporizadores T0.., contadores C0..
+   Analógicas AI0 (V) e AI1 (mA). Blocos TON/TOF/TP, CTU/CTD/CTUD, R_TRIG/F_TRIG e PID:
+   ver docs/PLC.md *)
 
 // partida com selo: I0 = desliga (NF), I1 = liga (NA)
 Q0 := (I1 OR Q0) AND I0;
 `;
+
+const range = (xs: string[] | undefined) => (xs?.length ? `${xs[0]}–${xs[xs.length - 1]}` : undefined);
+
+function kicker(space: ReturnType<typeof addressSpaceOf>): string {
+  return [
+    `${space.inputs.length} DI · ${space.outputs.length} DO · ${space.analog.length} AI`,
+    space.analogOut?.length ? `${space.analogOut.length} AQ` : undefined,
+    range(space.memory),
+    range(space.words),
+    range(space.timers),
+    range(space.counters),
+    range(space.pids),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 export function PlcEditor(p: Props) {
   const space = useMemo(() => addressSpaceOf(p.behavior), [p.behavior]);
@@ -29,7 +47,7 @@ export function PlcEditor(p: Props) {
   const [rungs, setRungs] = useState<LadderRung[]>(p.program?.language === 'ladder' ? structuredClone(p.program.rungs) : []);
 
   const program: PlcProgram = lang === 'st' ? { language: 'st', source: st } : { language: 'ladder', rungs };
-  const issues = useMemo(() => {
+  const issues = useMemo((): CompileIssue[] => {
     try {
       compileProgram(program, space);
       return [];
@@ -43,7 +61,7 @@ export function PlcEditor(p: Props) {
     <Modal
       wide
       title={`${p.tag} · Programa`}
-      kicker={`${space.inputs.length} DI · ${space.outputs.length} DO · ${space.analog.length} AI · M0–M${space.memory.length - 1} · T0–T${space.timers.length - 1}`}
+      kicker={kicker(space)}
       onClose={p.onClose}
       footer={
         <>
@@ -72,7 +90,7 @@ export function PlcEditor(p: Props) {
 
       <div className={`plc-editor ${p.running ? 'with-monitor' : ''}`}>
         <div className="plc-editor-main">
-          {lang === 'st' ? <StEditor value={st} onChange={setSt} issues={issues} /> : <LadderEditor rungs={rungs} onChange={setRungs} space={space} issues={issues} />}
+          {lang === 'st' ? <StEditor value={st} onChange={setSt} issues={issues} /> : <LadderEditor rungs={rungs} onChange={setRungs} space={space} issues={issues} mem={p.running ? p.mem : undefined} />}
           {issues.length > 0 && (
             <ul className="compile-errors">
               {issues.map((i, k) => (
@@ -125,126 +143,4 @@ function StEditor({ value, onChange, issues }: { value: string; onChange(v: stri
       />
     </div>
   );
-}
-
-const OPS: CompareOp[] = ['>=', '>', '<=', '<', '==', '<>'];
-
-function LadderEditor({ rungs, onChange, space, issues }: { rungs: LadderRung[]; onChange(r: LadderRung[]): void; space: PlcAddressSpace; issues: { rung?: number }[] }) {
-  const bits = [...space.inputs, ...space.outputs, ...space.memory, ...space.timers];
-  const writable = [...space.outputs, ...space.memory];
-  const mut = (fn: (r: LadderRung[]) => void) => {
-    const next = structuredClone(rungs);
-    fn(next);
-    onChange(next);
-  };
-  const bad = new Set(issues.map((i) => i.rung));
-
-  const contactEditor = (c: LadderContact, ri: number, bi: number, ci: number) => (
-    <div key={ci} className={`ld-contact ${c.kind}`}>
-      <select
-        value={c.kind}
-        onChange={(e) => mut((r) => {
-          const k = e.target.value as LadderContact['kind'];
-          r[ri]!.branches[bi]![ci] = k === 'compare'
-            ? { kind: 'compare', address: space.analog[0] ?? 'AI0', op: '>=', value: 0 }
-            : { kind: k, address: c.kind === 'compare' ? space.inputs[0] ?? 'I0' : c.address };
-        })}
-      >
-        <option value="no">─| |─ NA</option>
-        <option value="nc">─|/|─ NF</option>
-        {space.analog.length > 0 && <option value="compare">Compara</option>}
-      </select>
-      <select value={c.address} onChange={(e) => mut((r) => { r[ri]!.branches[bi]![ci]!.address = e.target.value; })}>
-        {(c.kind === 'compare' ? space.analog : bits).map((a) => <option key={a}>{a}</option>)}
-      </select>
-      {c.kind === 'compare' && (
-        <>
-          <select value={c.op} onChange={(e) => mut((r) => { (r[ri]!.branches[bi]![ci] as Extract<LadderContact, { kind: 'compare' }>).op = e.target.value as CompareOp; })}>
-            {OPS.map((o) => <option key={o}>{o}</option>)}
-          </select>
-          <input type="number" step="0.1" value={c.value} onChange={(e) => mut((r) => { (r[ri]!.branches[bi]![ci] as Extract<LadderContact, { kind: 'compare' }>).value = Number(e.target.value); })} />
-        </>
-      )}
-      <button className="icon-btn small" title="Remover contato" onClick={() => mut((r) => { r[ri]!.branches[bi]!.splice(ci, 1); })}>×</button>
-    </div>
-  );
-
-  return (
-    <div className="ladder">
-      {rungs.length === 0 && <p className="muted">Nenhuma rede. Adicione a primeira.</p>}
-      {rungs.map((rung, ri) => (
-        <div key={ri} className={`ld-rung ${bad.has(ri) ? 'bad' : ''}`}>
-          <div className="ld-head">
-            <b>Rede {ri + 1}</b>
-            <input className="ld-comment" placeholder="comentário" value={rung.comment ?? ''} onChange={(e) => mut((r) => { r[ri]!.comment = e.target.value || undefined; })} />
-            <button className="icon-btn small" title="Subir" disabled={ri === 0} onClick={() => mut((r) => { [r[ri - 1], r[ri]] = [r[ri]!, r[ri - 1]!]; })}>↑</button>
-            <button className="icon-btn small" title="Descer" disabled={ri === rungs.length - 1} onClick={() => mut((r) => { [r[ri + 1], r[ri]] = [r[ri]!, r[ri + 1]!]; })}>↓</button>
-            <button className="icon-btn small" title="Excluir rede" onClick={() => mut((r) => { r.splice(ri, 1); })}>🗑</button>
-          </div>
-          <div className="ld-body">
-            <div className="ld-branches">
-              {rung.branches.map((b, bi) => (
-                <div key={bi} className="ld-branch">
-                  <span className="ld-rail" />
-                  {b.map((c, ci) => contactEditor(c, ri, bi, ci))}
-                  <button className="ghost small" onClick={() => mut((r) => { r[ri]!.branches[bi]!.push({ kind: 'no', address: space.inputs[0] ?? 'I0' }); })}>+ contato</button>
-                  {rung.branches.length > 1 && <button className="icon-btn small" title="Remover ramo" onClick={() => mut((r) => { r[ri]!.branches.splice(bi, 1); })}>×</button>}
-                </div>
-              ))}
-              <button className="ghost small" onClick={() => mut((r) => { r[ri]!.branches.push([{ kind: 'no', address: space.inputs[0] ?? 'I0' }]); })}>+ ramo paralelo (OU)</button>
-            </div>
-            <div className="ld-output">
-              <select
-                value={rung.output.kind}
-                onChange={(e) => mut((r) => {
-                  const k = e.target.value as LadderRung['output']['kind'];
-                  r[ri]!.output = k === 'ton' || k === 'tof' ? { kind: k, address: space.timers[0] ?? 'T0', presetMs: 1000 } : { kind: k, address: writable[0] ?? 'Q0' };
-                })}
-              >
-                <option value="coil">─( )─ Bobina</option>
-                <option value="set">─(S)─ Set</option>
-                <option value="reset">─(R)─ Reset</option>
-                <option value="ton">[TON]</option>
-                <option value="tof">[TOF]</option>
-              </select>
-              <select value={rung.output.address} onChange={(e) => mut((r) => { r[ri]!.output.address = e.target.value; })}>
-                {(rung.output.kind === 'ton' || rung.output.kind === 'tof' ? space.timers : writable).map((a) => <option key={a}>{a}</option>)}
-              </select>
-              {(rung.output.kind === 'ton' || rung.output.kind === 'tof') && (
-                <label className="ld-preset">
-                  <input type="number" min={0} step={100} value={rung.output.presetMs ?? 0} onChange={(e) => mut((r) => { r[ri]!.output.presetMs = Number(e.target.value); })} /> ms
-                </label>
-              )}
-            </div>
-          </div>
-        </div>
-      ))}
-      <button onClick={() => onChange([...rungs, { branches: [[{ kind: 'no', address: space.inputs[0] ?? 'I0' }]], output: { kind: 'coil', address: space.outputs[0] ?? 'Q0' } }])}>
-        + Rede
-      </button>
-    </div>
-  );
-}
-
-/** Gera ST equivalente a um programa Ladder (mesma semântica rede a rede). */
-export function ladderToSt(rungs: LadderRung[]): string {
-  const tofs = rungs.filter((r) => r.output.kind === 'tof').map((r) => r.output.address);
-  const contact = (c: LadderContact) =>
-    c.kind === 'compare' ? `${c.address} ${c.op === '==' ? '=' : c.op} ${c.value}` : c.kind === 'nc' ? `NOT ${c.address}` : c.address;
-  const expr = (r: LadderRung) => {
-    const bs = r.branches.map((b) => b.map(contact).join(' AND '));
-    return bs.length === 1 ? bs[0]! : bs.map((b) => (b.includes(' AND ') ? `(${b})` : b)).join(' OR ');
-  };
-  const lines: string[] = ['(* convertido do Ladder *)'];
-  if (tofs.length) lines.push(`VAR ${tofs.map((t) => `${t} : TOF;`).join(' ')} END_VAR`);
-  rungs.forEach((r, i) => {
-    lines.push('', `// Rede ${i + 1}${r.comment ? ` — ${r.comment}` : ''}`);
-    const e = expr(r);
-    const o = r.output;
-    if (o.kind === 'coil') lines.push(`${o.address} := ${e};`);
-    else if (o.kind === 'set') lines.push(`IF ${e} THEN ${o.address} := TRUE; END_IF;`);
-    else if (o.kind === 'reset') lines.push(`IF ${e} THEN ${o.address} := FALSE; END_IF;`);
-    else lines.push(`${o.address}(IN := ${e}, PT := T#${o.presetMs ?? 0}ms);`);
-  });
-  return lines.join('\n') + '\n';
 }

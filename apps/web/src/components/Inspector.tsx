@@ -177,7 +177,7 @@ function ComponentPanel(p: Props & { id: string }) {
 
 export function PlcMonitor({ mem }: { mem?: PlcMemorySnapshot }) {
   if (!mem) return <p className="muted small">CLP sem alimentação ou em STOP.</p>;
-  const groups = ['I', 'Q', 'M', 'T'].map((g) => Object.entries(mem.bits).filter(([k]) => k.startsWith(g)));
+  const groups = ['I', 'Q', 'M', 'T', 'C'].map((g) => Object.entries(mem.bits).filter(([k]) => k.startsWith(g))).filter((g) => g.length);
   return (
     <div className="field">
       <span>Memória do CLP · {mem.scans} ciclos</span>
@@ -215,6 +215,29 @@ export function PlcMonitor({ mem }: { mem?: PlcMemorySnapshot }) {
             <span>{k} {t.kind.toUpperCase()}</span>
             <progress max={t.presetMs || 1} value={t.elapsedMs} />
             <span>{(t.elapsedMs / 1000).toFixed(1)}/{(t.presetMs / 1000).toFixed(1)} s</span>
+          </div>
+        ))}
+        {Object.entries(mem.counters ?? {}).map(([k, c]) => (
+          <div key={k} className="timer-bar counter-bar">
+            <span>{k} {c.kind.toUpperCase()}</span>
+            <progress max={Math.max(1, c.pv)} value={Math.max(0, Math.min(c.cv, c.pv))} />
+            <span className={c.qu ? 'on' : ''}>CV {c.cv}/{c.pv}</span>
+          </div>
+        ))}
+        {Object.entries(mem.pids ?? {}).map(([k, s]) => (
+          <div key={k} className="pid-mon">
+            <div className="pid-mon-head">
+              <b>{k}</b>
+              <span className={`badge ${s.enabled && !s.manual ? 'on' : ''}`}>{!s.enabled ? 'parado' : s.manual ? 'MANUAL' : 'AUTO'}</span>
+              {s.fault && <span className="badge bad">PV inválido</span>}
+            </div>
+            <div className="pid-mon-vals">
+              <span>SP {s.sp.toFixed(2)}</span>
+              <span>PV {s.pv == null ? '—' : s.pv.toFixed(2)}</span>
+              <span>Saída {s.out.toFixed(2)}</span>
+            </div>
+            <progress max={s.outMax - s.outMin || 1} value={s.out - s.outMin} />
+            <div className="pid-mon-terms muted">P {s.p.toFixed(2)} · I {s.i.toFixed(2)} · D {s.d.toFixed(2)}</div>
           </div>
         ))}
       </div>
