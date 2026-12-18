@@ -1,5 +1,5 @@
-import type { AnalogMeterBehavior, ComponentInstance, ComponentManifest, PlcExpansionBehavior, PlcRuntimeBehavior, ProcessBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
-import type { StateValue } from '@quadrolab/engine';
+import type { AnalogMeterBehavior, ComponentInstance, ComponentManifest, McuBehavior, PlcExpansionBehavior, PlcRuntimeBehavior, ProcessBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
+import type { McuStatus, StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import { manifestOf } from '../catalog';
 import { HEADER_H, layoutOf, potentialColor } from '../geometry';
@@ -11,6 +11,8 @@ interface Props {
   states: Record<string, StateValue>;
   potentials?: Record<string, string[]>;
   plc?: PlcMemorySnapshot;
+  /** Microcontrolador: firmware, execução e pinos (frame atual). */
+  mcu?: McuStatus;
   /** Módulo de expansão acoplado: CPU, slot e endereços globais. */
   bus?: DeviceBus;
   running: boolean;
@@ -47,6 +49,7 @@ export function Device(p: Props) {
   const meter = m.behaviors.find((b): b is AnalogMeterBehavior => b.type === 'analog-meter');
   const timers = m.behaviors.filter((b): b is TimerBehavior => b.type === 'timer' && !!b.elapsed);
   const processes = m.behaviors.filter((b): b is ProcessBehavior => b.type === 'process');
+  const mcu = m.behaviors.find((b): b is McuBehavior => b.type === 'mcu');
   // endereço global de cada borne de I/O do módulo (ex.: borne I0 do DI8 no slot 1 → I4)
   const globalOf = (terminal: string) => {
     if (!expansion || !p.bus) return undefined;
@@ -90,6 +93,7 @@ export function Device(p: Props) {
 
       <foreignObject x={10} y={contentY} width={L.w - 20} height={Math.max(contentH, 24)}>
         <div className="device-content" onPointerDown={stop}>
+          {mcu && <McuFace instance={p.instance} status={p.mcu} running={p.running} onOpen={p.onProgram} />}
           {plc && <PlcFace plc={plc} mem={p.plc} states={p.states} running={p.running} onProgram={p.onProgram} onControl={p.onControl} />}
           {expansion && <ModuleFace b={expansion} bus={p.bus} powered={p.running && p.states[expansion.poweredState] === true} />}
           {processes.map((b) => <ProcessFace key={b.state} m={m} b={b} states={p.states} running={p.running} />)}
@@ -121,6 +125,31 @@ export function Device(p: Props) {
         );
       })}
     </g>
+  );
+}
+
+/** Face genérica de microcontrolador (behavior mcu): firmware, execução e pinos em PWM. */
+function McuFace({ instance, status, running, onOpen }: { instance: ComponentInstance; status?: McuStatus; running: boolean; onOpen(): void }) {
+  const pwm = status ? Object.entries(status.pins).filter(([, s]) => s.drive === 'pwm') : [];
+  const fw = instance.firmware?.name;
+  return (
+    <div className="mcu-face">
+      <div className="mcu-face-row">
+        <span className={`mcu-dot ${running && status?.running ? 'on' : ''}`} />
+        <span className="mcu-face-fw" title={fw ?? 'Sem firmware'}>{fw ?? 'sem firmware'}</span>
+        <button className="mcu-face-btn" onClick={onOpen} title="Firmware e monitor serial">
+          Firmware · Serial
+        </button>
+      </div>
+      {running && status?.error && <div className="mcu-face-err">firmware inválido</div>}
+      {running && pwm.length > 0 && (
+        <div className="mcu-face-pwm">
+          {pwm.map(([t, s]) => (
+            <span key={t} className="mcu-pwm-chip">{t} {Math.round(s.duty * 100)}%</span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,0 +1,113 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "relay-module-5v-1ch-low",
+  "name": "Módulo relé 5 V (1 canal, ativo em nível baixo)",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "K",
+  "description": "Módulo relé de 1 canal com optoacoplador na entrada, ativo em nível baixo: IN em 0 V (pino em LOW) aciona o relé; IN em 5 V ou solto, desliga. Contato reversível seco.",
+  "terminals": [
+    {
+      "id": "VCC",
+      "role": "coil",
+      "description": "Alimentação +5 V do módulo — também é o + do LED do optoacoplador da entrada.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "GND",
+      "role": "power",
+      "description": "Referência 0 V da lógica de 5 V (só física na simulação).",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN",
+      "role": "coil",
+      "description": "Entrada de comando ativa em nível baixo — 0 V em IN aciona (corrente drenada pelo pino ~5 mA). 5 V ou solto, desliga.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "COM",
+      "role": "contact",
+      "description": "Comum do contato — contato seco, isolado da lógica de 5 V.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NO",
+      "role": "contact",
+      "description": "Normalmente aberto — fecha com COM quando o relé aciona.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NC",
+      "role": "contact",
+      "description": "Normalmente fechado — abre quando o relé aciona.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Relé acionado"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "VCC",
+        "IN"
+      ],
+      "state": "energized",
+      "ratedVoltage": 5,
+      "polarized": true,
+      "currentMa": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "COM",
+        "NO"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "COM",
+        "NC"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "energized"
+    }
+  ],
+  "appearance": {
+    "widthMm": 26,
+    "heightMm": 50,
+    "mount": "free",
+    "bodyColor": "#1e5fa8",
+    "indicatorState": "energized",
+    "indicatorColor": "#e3342f"
+  }
+}

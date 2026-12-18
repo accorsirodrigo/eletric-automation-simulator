@@ -1,5 +1,5 @@
-import type { PlcProgram, Project } from '@quadrolab/core';
-import type { Fault, StateValue } from '@quadrolab/engine';
+import type { McuFirmware, PlcProgram, Project } from '@quadrolab/core';
+import type { Fault, McuStatus, StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 
 /** UI → worker */
@@ -9,6 +9,10 @@ export type ToWorker =
   | { t: 'set'; component: string; state: string; value: StateValue }
   | { t: 'program'; component: string; program: PlcProgram }
   | { t: 'speed'; speed: number }
+  /** Grava (ou remove, null) o firmware de um microcontrolador com a simulação rodando. */
+  | { t: 'firmware'; component: string; firmware: McuFirmware | null }
+  /** Envia texto pela serial de um microcontrolador (monitor serial). */
+  | { t: 'serial'; component: string; text: string }
   /** Conecta (url) ou desconecta (null) do bridge Modbus local. */
   | { t: 'bridge'; url: string | null };
 
@@ -27,6 +31,10 @@ export interface Frame {
   potentials: Record<string, string[]>;
   faults: Fault[];
   plc: Record<string, PlcMemorySnapshot>;
+  /** Microcontroladores: firmware, execução e pinos. */
+  mcu: Record<string, McuStatus>;
+  /** Texto novo recebido pela serial de cada microcontrolador desde o frame anterior. */
+  serial: Record<string, string>;
 }
 
 /** worker → UI */

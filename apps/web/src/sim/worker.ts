@@ -36,6 +36,11 @@ function frame(): Frame {
     potentials: s.allPotentials(),
     faults: s.lastResult.faults,
     plc: Object.fromEntries(s.plcComponents().map((id) => [id, s.plcMemory(id)])),
+    mcu: Object.fromEntries(s.mcuComponents().map((id) => [id, s.mcuStatus(id)])),
+    serial: Object.fromEntries(s.mcuComponents().flatMap((id) => {
+      const text = s.mcuSerialTake(id);
+      return text ? [[id, text]] : [];
+    })),
   };
 }
 
@@ -190,6 +195,13 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
         break;
       case 'speed':
         speed = msg.speed;
+        break;
+      case 'firmware':
+        sim?.setFirmware(msg.component, msg.firmware);
+        publish(true);
+        break;
+      case 'serial':
+        sim?.mcuSerialWrite(msg.component, msg.text);
         break;
       case 'bridge':
         if (msg.url) connectBridge(msg.url);

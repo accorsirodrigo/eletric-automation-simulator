@@ -217,6 +217,28 @@ export function validateManifest(input: unknown): string[] {
         needEngineState(where, b.state);
         break;
       }
+      case 'mcu': {
+        needTerminal(where, b.supply.positive);
+        needTerminal(where, b.supply.negative);
+        needEngineState(where, b.poweredState);
+        if (b.resetState !== undefined) {
+          const r = states.get(b.resetState);
+          if (!r) issues.push(`${where}: estado "${b.resetState}" não existe`);
+          else if (r.type !== 'boolean' || r.control?.kind !== 'momentary') issues.push(`${where}: resetState precisa ser boolean momentary`);
+        }
+        b.pins.forEach((p) => {
+          needTerminal(where, p.terminal);
+          if (p.levelState !== undefined) needEngineState(where, p.levelState);
+        });
+        distinct(where, b.pins.map((p) => p.terminal));
+        const bits = b.pins.map((p) => `${p.port}${p.bit}`);
+        if (new Set(bits).size !== bits.length) issues.push(`${where}: dois bornes no mesmo pino do chip`);
+        const adcs = b.pins.flatMap((p) => (p.adc === undefined ? [] : [p.adc]));
+        if (new Set(adcs).size !== adcs.length) issues.push(`${where}: canal de ADC repetido`);
+        if ([b.supply.positive, b.supply.negative].some((t) => b.pins.some((p) => p.terminal === t))) issues.push(`${where}: borne de alimentação não pode ser pino`);
+        if (m.behaviors.filter((x) => x.type === 'mcu' || x.type === 'plc-runtime').length > 1) issues.push(`${where}: só um controlador (mcu ou plc-runtime) por componente`);
+        break;
+      }
       case 'plc-runtime': {
         needTerminal(where, b.supply.positive);
         needTerminal(where, b.supply.negative);

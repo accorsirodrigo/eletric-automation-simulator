@@ -37,6 +37,11 @@ export function validateProject(project: Project, registry: ComponentRegistry): 
       issues.push(`componente "${c.id}": linguagem "${c.program.language}" não suportada (aceita ${plc.languages.join(', ')})`);
     }
   }
+  for (const c of project.components) {
+    if (!c.firmware || !registry.has(c.type)) continue;
+    if (!registry.get(c.type).behaviors.some((b) => b.type === 'mcu')) issues.push(`componente "${c.id}": tem firmware mas o tipo "${c.type}" não é um microcontrolador`);
+    else if (c.firmware.format !== 'ihex' || typeof c.firmware.hex !== 'string') issues.push(`componente "${c.id}": firmware deve ser { format: "ihex", name, hex }`);
+  }
   if (!issues.some((i) => i.includes('não registrado'))) issues.push(...resolvePlcSystems(project, registry).issues);
   const checkRef = (where: string, component: string, terminal: string) => {
     const type = instances.get(component);

@@ -255,6 +255,41 @@ export const componentManifestSchema = {
           {
             type: 'object',
             additionalProperties: false,
+            required: ['type', 'chip', 'clockHz', 'supply', 'poweredState', 'pins'],
+            properties: {
+              type: { const: 'mcu' },
+              chip: { enum: ['atmega328p'] },
+              clockHz: { type: 'number', exclusiveMinimum: 0, maximum: 100000000 },
+              supply: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['positive', 'negative', 'voltage'],
+                properties: { positive: { type: 'string' }, negative: { type: 'string' }, voltage: { type: 'number', exclusiveMinimum: 0 } },
+              },
+              poweredState: { type: 'string' },
+              resetState: { type: 'string' },
+              pinMaxCurrentMa: { type: 'number', exclusiveMinimum: 0 },
+              pins: {
+                type: 'array',
+                minItems: 1,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['terminal', 'port', 'bit'],
+                  properties: {
+                    terminal: { type: 'string' },
+                    port: { enum: ['B', 'C', 'D'] },
+                    bit: { type: 'integer', minimum: 0, maximum: 7 },
+                    adc: { type: 'integer', minimum: 0, maximum: 7 },
+                    levelState: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
             required: ['type', 'poweredState'],
             properties: {
               type: { const: 'plc-expansion' },

@@ -35,6 +35,7 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   const hasSlider = (m.states ?? []).some((s) => s.control?.kind === 'slider');
   const hasSelector = (m.states ?? []).some((s) => s.control?.kind === 'selector');
   const hasProcess = m.behaviors.some((b) => b.type === 'process');
+  const hasMcu = m.behaviors.some((b) => b.type === 'mcu');
   const sliders = (m.states ?? []).filter((s) => s.control?.kind === 'slider').length;
   const meters = m.behaviors.filter((b) => b.type === 'analog-meter').length;
 
@@ -46,7 +47,8 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   ];
   const need = rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * 5;
   // processo: barra + chaves de estado + indicadores + sliders
-  const h = isPlc ? 172 : hasProcess ? 160 + meters * 22 + sliders * 40 : Math.max(hasSlider ? 128 : 118, 50 + need + 34);
+  // microcontrolador: linha do firmware + PWM + controles (RESET)
+  const h = isPlc ? 172 : hasProcess ? 160 + meters * 22 + sliders * 40 : hasMcu ? Math.max(150, 50 + need + 34 + 52) : Math.max(hasSlider ? 128 : 118, 50 + need + 34);
 
   const row = (list: TerminalDef[], side: 'top' | 'bottom'): TerminalPoint[] => {
     const span = (list.length - 1) * TERMINAL_SPACING;

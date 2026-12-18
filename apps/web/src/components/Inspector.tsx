@@ -134,6 +134,7 @@ function ComponentPanel(p: Props & { id: string }) {
       <div className="row gap">
         <button onClick={() => p.onInfo(c.type, c.id)}>ⓘ Ficha e bornes</button>
         {plcB && <button className="primary" onClick={() => p.onProgram(c.id)}>Programa</button>}
+        {m.behaviors.some((b) => b.type === 'mcu') && <button className="primary" onClick={() => p.onProgram(c.id)}>Firmware · Serial</button>}
       </div>
 
       <label className="field">

@@ -525,3 +525,21 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .process-chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .process-chip { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: #1b2638; color: #64748b; }
 .process-chip.on { background: #f59e0b; color: #111827; }
+
+/* microcontrolador (behavior mcu): face e janela de firmware/serial */
+.mcu-face { display: flex; flex-direction: column; gap: 4px; font-size: 11px; margin-bottom: 4px; }
+.mcu-face-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mcu-dot { width: 8px; height: 8px; border-radius: 50%; background: #273244; flex: none; }
+.mcu-dot.on { background: #38c172; box-shadow: 0 0 6px #38c172; }
+.mcu-face-fw { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; font-family: ui-monospace, monospace; }
+.mcu-face-btn { font-size: 10px; padding: 2px 6px; flex: none; }
+.mcu-face-err { color: #f87171; }
+.mcu-face-pwm { display: flex; flex-wrap: wrap; gap: 3px; }
+.mcu-pwm-chip { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: #f59e0b; color: #111827; }
+.mcu-section { margin-bottom: 14px; }
+.mcu-section h4 { margin: 0 0 6px; }
+.mcu-fw { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.mcu-serial-head { align-items: baseline; justify-content: space-between; }
+.mcu-serial { background: #0b1220; border: 1px solid var(--line); border-radius: 8px; padding: 8px; height: 220px; overflow: auto; margin: 6px 0; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+.mcu-serial-input { flex: 1; min-width: 0; }
+@media (max-width: 720px) { .mcu-serial { height: 160px; } }

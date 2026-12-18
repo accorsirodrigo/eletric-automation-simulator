@@ -1,0 +1,365 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "arduino-uno",
+  "name": "Arduino Uno (ATmega328P)",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "U",
+  "description": "Placa de microcontrolador ATmega328P a 16 MHz. Roda o firmware compilado (Intel HEX) carregado pelo usuário num emulador isolado: 14 pinos digitais (6 com PWM), 6 entradas analógicas de 10 bits e serial. Lógica de 5 V.",
+  "terminals": [
+    {
+      "id": "D13",
+      "role": "signal",
+      "description": "Pino digital D13 (PB5), ligado ao LED \"L\" da placa. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.067,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D12",
+      "role": "signal",
+      "description": "Pino digital D12 (PB4). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.133,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D11",
+      "role": "signal",
+      "description": "Pino digital D11 (PB3) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.2,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D10",
+      "role": "signal",
+      "description": "Pino digital D10 (PB2) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.267,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D9",
+      "role": "signal",
+      "description": "Pino digital D9 (PB1) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D8",
+      "role": "signal",
+      "description": "Pino digital D8 (PB0). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.4,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D7",
+      "role": "signal",
+      "description": "Pino digital D7 (PD7). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.467,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D6",
+      "role": "signal",
+      "description": "Pino digital D6 (PD6) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.533,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D5",
+      "role": "signal",
+      "description": "Pino digital D5 (PD5) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.6,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D4",
+      "role": "signal",
+      "description": "Pino digital D4 (PD4). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D3",
+      "role": "signal",
+      "description": "Pino digital D3 (PD3) — PWM. Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.733,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D2",
+      "role": "signal",
+      "description": "Pino digital D2 (PD2). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.8,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D1",
+      "role": "signal",
+      "description": "Pino digital D1 / TX da serial (PD1). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.867,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "D0",
+      "role": "signal",
+      "description": "Pino digital D0 / RX da serial (PD0). Saída: HIGH = 5 V, LOW = 0 V (máx. 20 mA). Entrada: lê 5 V/0 V; pull-up interno opcional.",
+      "position": {
+        "x": 0.933,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "5V",
+      "role": "power",
+      "description": "Alimentação +5 V da lógica (fonte 5 V externa no lugar do USB).",
+      "position": {
+        "x": 0.111,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "GND",
+      "role": "power",
+      "description": "Referência 0 V da placa.",
+      "position": {
+        "x": 0.222,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A0",
+      "role": "signal",
+      "description": "Entrada analógica A0 (ADC0, PC0) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A1",
+      "role": "signal",
+      "description": "Entrada analógica A1 (ADC1, PC1) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.444,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A2",
+      "role": "signal",
+      "description": "Entrada analógica A2 (ADC2, PC2) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.556,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A3",
+      "role": "signal",
+      "description": "Entrada analógica A3 (ADC3, PC3) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A4",
+      "role": "signal",
+      "description": "Entrada analógica A4 (ADC4, PC4) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.778,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "A5",
+      "role": "signal",
+      "description": "Entrada analógica A5 (ADC5, PC5) — 0–5 V → 0–1023; também funciona como pino digital.",
+      "position": {
+        "x": 0.889,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Alimentada"
+    },
+    {
+      "id": "reset",
+      "type": "boolean",
+      "default": false,
+      "label": "RESET",
+      "control": {
+        "kind": "momentary"
+      }
+    },
+    {
+      "id": "ledL",
+      "type": "boolean",
+      "default": false,
+      "label": "LED L (D13)"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "mcu",
+      "chip": "atmega328p",
+      "clockHz": 16000000,
+      "supply": {
+        "positive": "5V",
+        "negative": "GND",
+        "voltage": 5
+      },
+      "poweredState": "powered",
+      "resetState": "reset",
+      "pinMaxCurrentMa": 20,
+      "pins": [
+        {
+          "terminal": "D0",
+          "port": "D",
+          "bit": 0
+        },
+        {
+          "terminal": "D1",
+          "port": "D",
+          "bit": 1
+        },
+        {
+          "terminal": "D2",
+          "port": "D",
+          "bit": 2
+        },
+        {
+          "terminal": "D3",
+          "port": "D",
+          "bit": 3
+        },
+        {
+          "terminal": "D4",
+          "port": "D",
+          "bit": 4
+        },
+        {
+          "terminal": "D5",
+          "port": "D",
+          "bit": 5
+        },
+        {
+          "terminal": "D6",
+          "port": "D",
+          "bit": 6
+        },
+        {
+          "terminal": "D7",
+          "port": "D",
+          "bit": 7
+        },
+        {
+          "terminal": "D8",
+          "port": "B",
+          "bit": 0
+        },
+        {
+          "terminal": "D9",
+          "port": "B",
+          "bit": 1
+        },
+        {
+          "terminal": "D10",
+          "port": "B",
+          "bit": 2
+        },
+        {
+          "terminal": "D11",
+          "port": "B",
+          "bit": 3
+        },
+        {
+          "terminal": "D12",
+          "port": "B",
+          "bit": 4
+        },
+        {
+          "terminal": "D13",
+          "port": "B",
+          "bit": 5,
+          "levelState": "ledL"
+        },
+        {
+          "terminal": "A0",
+          "port": "C",
+          "bit": 0,
+          "adc": 0
+        },
+        {
+          "terminal": "A1",
+          "port": "C",
+          "bit": 1,
+          "adc": 1
+        },
+        {
+          "terminal": "A2",
+          "port": "C",
+          "bit": 2,
+          "adc": 2
+        },
+        {
+          "terminal": "A3",
+          "port": "C",
+          "bit": 3,
+          "adc": 3
+        },
+        {
+          "terminal": "A4",
+          "port": "C",
+          "bit": 4,
+          "adc": 4
+        },
+        {
+          "terminal": "A5",
+          "port": "C",
+          "bit": 5,
+          "adc": 5
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "widthMm": 69,
+    "heightMm": 53,
+    "mount": "free",
+    "bodyColor": "#0f6f78",
+    "indicatorState": "ledL",
+    "indicatorColor": "#f6c343"
+  }
+}

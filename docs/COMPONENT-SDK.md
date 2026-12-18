@@ -43,6 +43,7 @@ Um projeto pode definir o valor inicial de estados controláveis por instância:
 | `analog-source` | `signal` (`voltage`/`current`), `terminals` [SIG, COM], `state` | sinal analógico lido por entradas AI (não é potencial elétrico) |
 | `plc-runtime` | `supply`, `poweredState`, `runState`, `digitalInputs[]`, `digitalOutputs[]`, `analogInputs[]`, `analogOutputs[]?`, `expansion?`, `inputVoltage?`, `outputMaxCurrentMa?`, `memoryBits`, `memoryWords?`, `timers`, `counters?`, `pidLoops?`, `scanTimeMs`, `languages`, `modbus?` | controlador programável (ver [PLC.md](PLC.md)); o programa fica na instância do projeto |
 | `plc-expansion` | `poweredState`, `outputSupply?`, `analogCommon?`, `inputVoltage?`, `outputMaxCurrentMa?`, `digitalInputs[]?`, `digitalOutputs[]?`, `analogInputs[]?`, `analogOutputs[]?` | módulo de expansão; endereços locais no manifesto, globais na CPU onde a instância está acoplada (`expansionOf`, `slot`) |
+| `mcu` | `chip` (`atmega328p`), `clockHz`, `supply` {positive, negative, voltage}, `poweredState`, `resetState?` (momentary), `pins[]` (`terminal`, `port` B/C/D, `bit`, `adc?`, `levelState?`), `pinMaxCurrentMa?` | microcontrolador emulado (F7.1): roda o firmware Intel HEX da instância (`firmware`) — ver [Microcontrolador](#microcontrolador-mcu-f71) |
 | `analog-meter` | `signal`, `terminals` [SIG, COM], `state` (number calculado), `min`, `max`, `unit` | lê o sinal de uma saída analógica ou simulador; NaN sem sinal válido |
 | `timer` | `mode` (`on-delay`/`off-delay`/`pulse`), `inputs[]`, `output`, `presetMs` **ou** `presetState` + `presetUnit?` (`ms`/`s`/`min`, padrão `s`), `elapsed?`, `latch?` | temporizador em tempo virtual: escreve `output` a partir do E dos estados de `inputs` (ver abaixo) |
 | `process` | `model` (`integrator`/`first-order`), `state` (number calculado), `min`, `max`, `unit`, `inputs[]` (`state?`, `min?`, `max?`, `gain`, `label?`), `timeConstantS?`, `base?`, `label?` | processo simulado integrado no tempo virtual (ver abaixo) |
@@ -128,6 +129,29 @@ O behavior `process` guarda uma variável física (nível, temperatura, pressão
   "inputs": [ { "state": "valve", "min": 4, "max": 20, "gain": 5 }, { "state": "consumption", "gain": -3 } ] }
 ```
 
+## Microcontrolador (`mcu`, F7.1)
+
+O behavior `mcu` liga um chip emulado (hoje só o ATmega328P, via avr8js) aos bornes da placa. O
+programa **não** está no manifesto: cada instância traz o firmware compilado em
+`ComponentInstance.firmware = { "format": "ihex", "name": "blink.ino.hex", "hex": ":100000..." }`.
+O HEX é validado (checksum, tamanho ≤ 32 KB) e roda isolado — [ADR 0011](adr/0011-firmware-como-dado-em-emulador.md).
+
+- `pins[]` mapeia borne → porta/bit do chip; `adc` marca os pinos com canal analógico; `levelState`
+  (boolean calculado) acompanha o nível do pino (ex.: LED "L" no D13).
+- Saída HIGH une o borne a `supply.positive`; LOW a `supply.negative`. Entrada lê o potencial da rede
+  (fonte de até `supply.voltage`); acima disso → `input-overvoltage`. Pull-up interno sem potencial lê 1.
+- `pinMaxCurrentMa` entra no orçamento de corrente (falha `overload`, só aviso).
+- `resetState` (momentary) segura o chip em reset; perder a alimentação também reinicia.
+- Um componente tem no máximo um controlador (`mcu` ou `plc-runtime`).
+
+```json
+{ "type": "mcu", "chip": "atmega328p", "clockHz": 16000000,
+  "supply": { "positive": "5V", "negative": "GND", "voltage": 5 },
+  "poweredState": "powered", "resetState": "reset", "pinMaxCurrentMa": 20,
+  "pins": [ { "terminal": "D13", "port": "B", "bit": 5, "levelState": "ledL" },
+            { "terminal": "A0", "port": "C", "bit": 0, "adc": 0 } ] }
+```
+
 ## Regras validadas
 
 - terminais/estados referenciados existem; `momentary`/`toggle` são boolean, `selector`/`slider` são number;
@@ -136,6 +160,7 @@ O behavior `process` guarda uma variável física (nível, temperatura, pressão
 - `inputVoltage` exige entradas digitais e `outputMaxCurrentMa` exige saídas digitais no mesmo behavior; `currentMa`, `maxCurrentMa` e `inputVoltage` são > 0;
 - `timer`: `inputs` boolean existentes e diferentes de `output`; exatamente um entre `presetMs` e `presetState` (number); `elapsed` number calculado; `latch` só com `on-delay`;
 - `process`: faixa válida, `first-order` exige `timeConstantS`, entradas number precisam de faixa; `analog-transmitter` e `threshold` leem estados number;
+- `mcu`: bornes existem e são distintos; um borne por pino do chip; canal de ADC sem repetição; `resetState` boolean momentary; alimentação não pode ser pino.
 - mesma `version` com conteúdo diferente é recusada pelo registry.
 
 ## Carregar em runtime

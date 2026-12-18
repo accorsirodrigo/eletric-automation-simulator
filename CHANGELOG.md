@@ -2,6 +2,16 @@
 
 ## Não publicado
 
+### Arduino Uno (F7.1)
+
+- **Pacote `@quadrolab/mcu`:** ATmega328P emulado com avr8js (MIT) em tempo virtual — portas B/C/D, timers 0/1/2 (PWM), ADC de 10 bits, USART. Intel HEX validado (registros, checksum, ≤ 32 KB). Spike: `npx tsx scripts/bench-mcu.ts` (~11× tempo real em Node num PC).
+- **Behavior `mcu`** (core, schema, registry) e `firmware` por instância no projeto. **ADR 0011:** firmware como dado em emulador isolado (exceção registrada no princípio 2 do AGENTS.md).
+- **Engine:** fatias de E/S de 1 ms no `advance()`; saída HIGH une o pino ao 5V, LOW ao GND (24 V num pino em saída = curto); entrada com pull-up interno; ADC lê fonte analógica de tensão; PWM conta como ligado e publica o duty; falhas `input-overvoltage` (pino e ADC), `floating-input`, `firmware` e `overload` por pino (20 mA, fornecendo ou drenando); RESET e perda de alimentação reiniciam o firmware. API: `mcuStatus`, `mcuSerialTake`, `mcuSerialWrite`, `setFirmware`.
+- **Componentes:** `arduino-uno`, `led-5v-red` (LED com resistor, 15 mA, polarizado) e `relay-module-5v-1ch-low` (módulo relé ativo em nível baixo, pendência da F7.0).
+- **Interface:** botão **Firmware · Serial** na face e no painel: carregar `.hex` (erro com número da linha), remover, monitor serial com envio, pinos em uso; face mostra firmware, execução e duty dos pinos em PWM.
+- **Sketches de exemplo** (`.ino`) em `packages/mcu/fixtures/`; os `.hex` ainda não estão no repositório.
+- **Processo:** `TRACKING.md` (plano, decisões, próximo passo) para qualquer agente assumir no meio; `GEMINI.md`/`CLAUDE.md` apontam para ele e para o AGENTS.md.
+
 ### Regras elétricas na engine (F7.0)
 
 - **Sobretensão em entrada** (`inputVoltage` em `plc-runtime`/`plc-expansion`): + de fonte acima da tensão nominal da entrada, referenciada ao M do CLP, gera a falha `input-overvoltage` e a entrada lê 0. CLP genérico (1.3.0) e módulos DI8/DI16 declaram 24 V.

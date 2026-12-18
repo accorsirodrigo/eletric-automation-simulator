@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "led-5v-red",
+  "name": "LED vermelho 5 V (com resistor)",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "D",
+  "description": "LED de 5 mm vermelho com resistor de 220 Ω em série, para 5 V. Acende com + no anodo (A) e 0 V no catodo (K); invertido não conduz.",
+  "terminals": [
+    {
+      "id": "A",
+      "role": "load",
+      "description": "Anodo (+) — via resistor de 220 Ω; recebe +5 V (ou um pino em HIGH).",
+      "position": {
+        "x": 0.3,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "K",
+      "role": "load",
+      "description": "Catodo (−) — vai ao 0 V (ou a um pino em LOW).",
+      "position": {
+        "x": 0.7,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "lit",
+      "type": "boolean",
+      "default": false,
+      "label": "Aceso"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "A",
+        "K"
+      ],
+      "state": "lit",
+      "ratedVoltage": 5,
+      "polarized": true,
+      "currentMa": 15
+    }
+  ],
+  "appearance": {
+    "widthMm": 10,
+    "heightMm": 16,
+    "mount": "free",
+    "bodyColor": "#3b1414",
+    "indicatorState": "lit",
+    "indicatorColor": "#ff3b30"
+  }
+}

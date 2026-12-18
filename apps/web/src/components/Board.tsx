@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { autoWaypoints, compactWaypoints, moveWaypoint, orthoPolyline, orthoSegments, polylineToPath, type Project, type RoutePoint, type RouteSegment, type TerminalRef, type WireRoute } from '@quadrolab/core';
-import type { StateValue } from '@quadrolab/engine';
+import type { McuStatus, StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import type { PlcSystems } from '@quadrolab/core';
 import { manifestOf } from '../catalog';
@@ -15,6 +15,8 @@ interface Props {
   states: Record<string, Record<string, StateValue>>;
   potentials?: Record<string, string[]>;
   plc?: Record<string, PlcMemorySnapshot>;
+  /** Microcontroladores (firmware, execução, pinos) do frame atual. */
+  mcu?: Record<string, McuStatus>;
   plcSystems?: PlcSystems;
   faultComponents: Set<string>;
   running: boolean;
@@ -417,6 +419,7 @@ export function Board(props: Props) {
                 states={props.states[c.id] ?? {}}
                 potentials={props.potentials}
                 plc={props.plc?.[c.id]}
+                mcu={props.mcu?.[c.id]}
                 bus={busOf(props.plcSystems, c.id, props.plc)}
                 running={running}
                 selected={isSelected(selection, { kind: 'component', id: c.id })}

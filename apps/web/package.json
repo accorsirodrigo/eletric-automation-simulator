@@ -12,6 +12,7 @@
     "@quadrolab/core": "*",
     "@quadrolab/engine": "*",
     "@quadrolab/hmi": "*",
+    "@quadrolab/mcu": "*",
     "@quadrolab/modbus": "*",
     "@quadrolab/plc": "*",
     "marked": "^18.0.0",
