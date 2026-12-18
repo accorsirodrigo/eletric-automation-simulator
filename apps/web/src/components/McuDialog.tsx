@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { McuBehavior, McuFirmware } from '@quadrolab/core';
 import type { McuStatus } from '@quadrolab/engine';
-import { HexError, parseIntelHex } from '@quadrolab/mcu';
+import { HexError, firmwareToHex, parseIntelHex } from '@quadrolab/mcu';
 import { Modal } from './Modal';
 
 interface Props {
@@ -36,13 +36,11 @@ export function McuDialog(p: Props) {
   const load = async (file: File) => {
     setError(undefined);
     try {
-      const hex = await file.text();
-      const img = parseIntelHex(hex); // valida antes de salvar (ADR 0011)
+      // .hex, .bin ou .elf → Intel HEX validado (ADR 0011); o projeto guarda sempre o HEX
+      const hex = firmwareToHex(file.name, new Uint8Array(await file.arrayBuffer()));
       p.onFirmware({ format: 'ihex', name: file.name, hex });
-      setError(undefined);
-      void img;
     } catch (e) {
-      setError(e instanceof HexError ? `HEX inválido — ${e.message}` : `Não foi possível ler o arquivo: ${(e as Error).message}`);
+      setError(e instanceof HexError ? `Firmware inválido — ${e.message}` : `Não foi possível ler o arquivo: ${(e as Error).message}`);
     }
   };
 
@@ -68,8 +66,8 @@ export function McuDialog(p: Props) {
       <section className="mcu-section">
         <h4>Firmware</h4>
         <p className="muted small">
-          Carregue o binário compilado (Intel HEX). Na Arduino IDE: <em>Sketch → Exportar binário compilado</em> e use o
-          arquivo <code>.ino.hex</code> sem <code>with_bootloader</code>. O firmware roda isolado num emulador, em tempo virtual.
+          Carregue o binário compilado: <code>.hex</code>, <code>.bin</code> ou <code>.elf</code>. Na Arduino IDE:{' '}
+          <em>Sketch → Exportar binário compilado</em> e use o <code>.ino.hex</code> sem <code>with_bootloader</code>. O firmware roda isolado num emulador, em tempo virtual.
         </p>
         <div className="row gap wrap">
           <span className="mcu-fw">
@@ -83,13 +81,13 @@ export function McuDialog(p: Props) {
             )}
           </span>
           <button className="primary" onClick={() => fileRef.current?.click()}>
-            Carregar .hex…
+            Carregar firmware…
           </button>
           {p.firmware && <button onClick={() => p.onFirmware(null)}>Remover</button>}
           <input
             ref={fileRef}
             type="file"
-            accept=".hex,.ihex,text/plain"
+            accept=".hex,.ihex,.bin,.elf"
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
