@@ -1,0 +1,12 @@
+[package]
+name = "quadrolab-scada"
+version = "0.1.0"
+edition = "2021"
+description = "Exemplo de SCADA em Rust (egui) conectado ao CLP do QuadroLab via Modbus TCP"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-modbus = { version = "0.17", default-features = false, features = ["tcp"] }
