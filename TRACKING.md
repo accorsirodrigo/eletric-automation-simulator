@@ -1,0 +1,109 @@
+# TRACKING — trabalho em andamento
+
+> **Arquivo de controle para qualquer agente (Claude, Gemini, Codex) ou pessoa que assumir.**
+> Leia isto inteiro antes de mexer no código. Atualize ao fim de cada passo: marque o que
+> terminou, anote decisões e escreva o **próximo passo** concreto. Se o trabalho parar no
+> meio (tokens, erro), quem chegar depois continua a partir da seção "Próximo passo".
+
+## Frente atual: F7.1 — Arduino Uno (emulação AVR)
+
+- **Branch:** `feat/f7-1-arduino` (saiu da `main` em `b4bba99`).
+- **Pedido do usuário (Accorsi), 2026-12-18:** começar o Arduino; código feito no PC dele
+  (`E:\private\web-eletric-sim`), não mais só na nuvem; manter este tracking; pode abrir branch,
+  fazer push, merge, rebase da main etc.
+- **Referências:** `docs/ROADMAP.md` (seção F7, pré-requisitos da F7.1), `AGENTS.md` (regras),
+  `docs/COMPONENT-SDK.md` (behaviors), `docs/adr/0003` (tempo virtual) e `0007` (orçamento de corrente).
+
+### Plano (marque [x] ao concluir; mantenha a ordem)
+
+- [x] **A0.1** Branch `feat/f7-1-arduino`, este arquivo, ponteiros `GEMINI.md`/`CLAUDE.md`.
+- [ ] **A0.2** ADR 0011 "Firmware como dado em emulador isolado" (princípio 2 do AGENTS.md,
+      limite 32 KB, validação Intel HEX, orçamento de ciclos, determinismo) + nota no AGENTS.md.
+- [ ] **A1** Fixtures de firmware: `.ino` + `.hex` versionados em `packages/mcu/fixtures/`
+      (blink, botão com pull-up → LED, analogRead → PWM, eco serial, saída ativa em nível baixo).
+      Script de build `packages/mcu/fixtures/build.sh` (avr-gcc + ArduinoCore-avr baixados do GitHub;
+      ver "Ambiente"). Os `.hex` ficam commitados: só precisa do toolchain quem mudar um `.ino`.
+- [ ] **A2** Pacote `@quadrolab/mcu` (dep. `avr8js` MIT): parser/validador Intel HEX; classe do
+      ATmega328P (CPU 16 MHz, portas B/C/D, timers 0/1/2, ADC, USART); API de pinos (direção,
+      nível, pull-up), `run(ms)`, serial in/out; testes com as fixtures; spike de desempenho
+      (meta ≥ 0,5× tempo real em celular de entrada → medir MHz efetivos em Node).
+- [ ] **A3** Core: behavior `mcu` (tipos + `schema.ts` + validador gerado), campo
+      `ComponentInstance.firmware` (`{ format: 'ihex', name, hex }`), componente
+      `components/arduino-uno` (manifest + docs.md). Fonte analógica 0–5 V se fizer falta.
+- [ ] **A4** Engine: MCU no `advance()` (quantum fixo de E/S), modelo elétrico dos pinos
+      (ver "Decisões"), ADC, PWM como valor médio, sobretensão, pino flutuante, sobrecarga por
+      pino, reset/perda de alimentação; testes de integração (blink→LED, botão pull-up,
+      24 V no pino, módulo relé ativo em nível baixo, curto saída×GND).
+- [ ] **A5** Web: carregar `.hex` por instância (arquivo + firmwares de exemplo), face da placa
+      (LED L/D13, TX/RX, alimentação, duty PWM), monitor serial, worker com orçamento de ciclos.
+- [ ] **A6** Exemplo `examples/arduino-*.project.json`, docs (README, COMPONENT-SDK, ROADMAP,
+      CHANGELOG), verificação no navegador e desempenho.
+- [ ] **A7** PR para `main`, merge, conferir deploy do GitHub Pages.
+
+### Decisões tomadas (com motivo)
+
+1. **avr8js** (MIT, npm `avr8js@0.21.1`) emula o ATmega328P; nada de compilar C no navegador.
+2. **Firmware = Intel HEX trazido pelo usuário** (Arduino IDE: *Sketch → Exportar binário compilado*).
+   Guardado no projeto como texto, por instância. Validado (checksum, ≤ 32 KB).
+3. **Alimentação:** a placa é alimentada pelos bornes `5V`/`GND` (fonte 5 V externa, ex. `power-supply-5vdc`,
+   fazendo o papel do USB). VIN/regulador ficam fora da v1.
+4. **Modelo elétrico do pino (lógico, como o resto da engine):**
+   - saída HIGH → borne unido ao `5V` da placa; saída LOW → unido ao `GND` (fonte e dreno).
+     Assim 24 V num pino em saída vira curto-circuito pelo solver já existente.
+   - entrada: 1 com o + de fonte CC cujo − está no GND da placa; + de fonte > 5 V → falha
+     `input-overvoltage` e lê 0; com pull-up (DDR=0, PORT=1) e rede sem potencial → 1;
+     sem pull-up e rede sem potencial → 0 (aviso de pino flutuante só se o borne tiver fio).
+   - ADC (A0–A5): tensão de fonte analógica (sinal `voltage`) ou 5 V/0 V digital → 0..1023.
+   - PWM: com várias bordas na janela de medição, o pino conta como HIGH eletricamente e a
+     placa publica o duty (0–100 %) para a UI.
+   - corrente: limite por pino (20 mA recomendado) usando o orçamento de corrente da F7.0.
+5. **Tempo:** a CPU roda em fatias de tempo virtual (quantum de E/S fixo); entradas amostradas no
+   início de cada fatia. Determinístico, sem relógio real (regra 3 do AGENTS.md).
+
+### Próximo passo
+
+A0.2 — escrever `docs/adr/0011-firmware-como-dado-em-emulador.md` e a nota no princípio 2 do AGENTS.md.
+Depois A1 (toolchain + fixtures).
+
+### Pendências / dúvidas em aberto
+
+- (nenhuma ainda)
+
+### Log (mais recente em cima)
+
+- 2026-12-18 — Claude: branch criada, TRACKING.md, ambiente da VM preparado (ver "Ambiente").
+
+---
+
+## Padrão de trabalho (como o Claude vem trabalhando neste repo)
+
+- **Uma frente por branch**, commits pequenos e descritivos em português. PR para `main` via
+  GitHub; merge com o OK do usuário (nesta frente ele já autorizou push/merge).
+- Antes de cada commit: `npm run check` (gera validador, typecheck, valida componentes, testes).
+  Antes do PR: também `npm run build`. Reportar o que de fato rodou.
+- Novo behavior → teste unitário + `schema.ts` + tipos + `docs/COMPONENT-SDK.md` + validador
+  regenerado (`npm run gen:validator`).
+- Novo recurso visível/comando → README.md e doc específico **no mesmo PR**; CHANGELOG em
+  "Não lançado"; ROADMAP marca ✅/⏳.
+- ADR numerado em `docs/adr/` para decisão arquitetural (próximo livre: **0011**).
+- Não editar `prototype/`. Textos de UI em português, identificadores em inglês.
+- Engine headless e determinística: nada de DOM, `node:*` ou relógio real em `packages/engine`.
+- Identidade dos commits feitos por agente: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit ...`
+  (outro agente usa o próprio nome).
+
+## Ambiente (importante para retomar)
+
+- **Repositório local do usuário:** `E:\private\web-eletric-sim` (Windows), remoto
+  `https://github.com/accorsirodrigo/eletric-automation-simulator`. Deploy: GitHub Pages
+  (workflow na `main`).
+- **No Windows** tudo funciona direto: `npm ci`, `npm run check`, `npm run build`, `git push`.
+- **Na VM Linux do app Claude** (pasta montada em `~/mnt/web-eletric-sim`):
+  - os links de workspace do `node_modules` (junctions do Windows) não são legíveis → os testes
+    rodam numa cópia espelho: `rsync ... ~/mnt/web-eletric-sim/ ~/qlab/` (sem `node_modules`/`.git`)
+    e `npm ci` em `~/qlab` uma vez; depois `npm run check` lá. Script: `~/bin/qcheck`.
+  - foram adicionados à mão `node_modules/@esbuild/linux-x64` e `@rollup/rollup-linux-x64-gnu`
+    (não afetam o Windows).
+  - `core.autocrlf=true` no `.git/config` local (o checkout é CRLF; o repositório guarda LF).
+  - **git push é bloqueado na VM.** Fluxo usado: commit na VM → `git bundle create` numa pasta
+    ignorada → o Claude na nuvem faz `git fetch` do bundle e `git push`. Sem o Claude: rode
+    `git push` no Windows mesmo.

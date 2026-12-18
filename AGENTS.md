@@ -14,6 +14,7 @@ Vale para pessoas e agentes (Claude, Codex etc.).
 
 ## Fluxo
 
+- **Trabalho em andamento:** leia `TRACKING.md` antes de começar e atualize-o ao fim de cada passo (plano, decisões, próximo passo, log). É o que permite outro agente assumir no meio.
 - Antes de concluir qualquer tarefa: `npm run check` (typecheck + validação + testes). Reportar o que de fato rodou.
 - Novo behavior na engine → teste unitário + atualização do schema (`core/src/schema.ts`), dos tipos e de `docs/COMPONENT-SDK.md`.
 - Novo componente → `components/<id>/manifest.json` + `docs.md`; deve passar em `npm run validate:components`. Se compuser behaviors existentes, **não deve exigir mudança de código**. Para componentes físicos, use a skill `.claude/skills/novo-componente` (entrevista + receitas + teste rápido).
