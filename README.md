@@ -16,7 +16,7 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 | CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
-| Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
+| Esquema elétrico | Exporta o quadro montado em folhas A3 (botões **Esquema** = SVG por folha, **PDF** = impressão de todas as folhas, **DXF** = AutoCAD 2000 em mm). Circuitos de potência e comando com quebra automática de folhas, referências cruzadas `folha.coluna` (bobina ↔ contatos, redes que continuam em outra folha), folha de I/O de cada CLP (CPU + módulos, endereço global e o que está ligado em cada borne), lista de materiais e de fios, carimbo com projeto, data e folha n/N |
 | Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Arduino está no roadmap (F7.1) |
 | SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 

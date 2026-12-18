@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { generateSchematicSvg, plcExpansionOf, plcRuntimeOf, resolvePlcSystems, validateProject, type PlcProgram, type Project, type TerminalRef } from '@quadrolab/core';
+import { encodeDxf, generateSchematicDxf, generateSchematicSheetsSvg, plcExpansionOf, plcRuntimeOf, resolvePlcSystems, validateProject, type PlcProgram, type Project, type TerminalRef } from '@quadrolab/core';
 import type { StateValue } from '@quadrolab/engine';
 import { examples, manifestOf, registry } from './catalog';
 import { layoutOf } from './geometry';
-import { downloadJson, downloadSvg, parseProjectFile, printSvg } from './io';
+import { downloadDxf, downloadJson, downloadSvgSheets, parseProjectFile, printSvgSheets } from './io';
 import { useSimulation } from './sim/useSimulation';
 import { emptyProject, nextTag, uid, useProjectStore } from './store';
 import { Board, type Selection } from './components/Board';
@@ -15,6 +15,9 @@ import { ModbusPanel } from './components/ModbusPanel';
 import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
 type Drawer = 'library' | 'inspector' | undefined;
+
+/** Opções do esquema elétrico: data de hoje no carimbo. */
+const schematicOptions = () => ({ date: new Date().toISOString().slice(0, 10) });
 
 export function App() {
   const store = useProjectStore();
@@ -328,23 +331,32 @@ export function App() {
           <button disabled={running} onClick={() => fileInput.current?.click()}>Abrir</button>
           <button onClick={() => downloadJson(project.name, project)}>Exportar</button>
           <button
-            title="Exportar o esquema elétrico (SVG) do quadro montado"
+            title="Exportar o esquema elétrico em SVG (uma folha A3 por arquivo)"
             onClick={() => {
-              const svg = generateSchematicSvg(project, registry, { date: new Date().toISOString().slice(0, 10) });
-              downloadSvg(project.name, svg);
-              notify('Esquema elétrico exportado (SVG).');
+              const sheets = generateSchematicSheetsSvg(project, registry, schematicOptions());
+              downloadSvgSheets(project.name, sheets);
+              notify(sheets.length > 1 ? `Esquema elétrico exportado (SVG, ${sheets.length} folhas).` : 'Esquema elétrico exportado (SVG).');
             }}
           >
             Esquema
           </button>
           <button
-            title="Imprimir o esquema elétrico / salvar como PDF (A3)"
+            title="Imprimir o esquema elétrico / salvar como PDF (todas as folhas, A3)"
             onClick={() => {
-              const svg = generateSchematicSvg(project, registry, { date: new Date().toISOString().slice(0, 10) });
-              if (!printSvg(project.name, svg)) notify('O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.', 'warn');
+              const sheets = generateSchematicSheetsSvg(project, registry, schematicOptions());
+              if (!printSvgSheets(project.name, sheets)) notify('O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.', 'warn');
             }}
           >
             PDF
+          </button>
+          <button
+            title="Exportar o esquema elétrico em DXF (AutoCAD 2000, mm; folhas lado a lado)"
+            onClick={() => {
+              downloadDxf(project.name, encodeDxf(generateSchematicDxf(project, registry, schematicOptions())));
+              notify('Esquema elétrico exportado (DXF).');
+            }}
+          >
+            DXF
           </button>
           <button className="icon-btn" title="Desfazer (Ctrl+Z)" disabled={running || !store.canUndo} onClick={store.undo}>↶</button>
           <button className="icon-btn" title="Refazer (Ctrl+Y)" disabled={running || !store.canRedo} onClick={store.redo}>↷</button>
