@@ -1001,7 +1001,8 @@
                 "enum": [
                   "on-delay",
                   "off-delay",
-                  "pulse"
+                  "pulse",
+                  "cycle"
                 ]
               },
               "inputs": {

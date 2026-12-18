@@ -1,0 +1,138 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "timer-relay-24vdc-flasher",
+  "name": "Relé pisca-pisca 24 Vcc (temporizador cíclico)",
+  "version": "1.0.0",
+  "category": "Contatores e relés",
+  "prefix": "KT",
+  "description": "Relé temporizador cíclico: com A1-A2 energizado, o contato 15-18 fecha e abre alternadamente (ligado pelo tempo ajustado, desligado pelo mesmo tempo), começando fechado. Para sinalização intermitente (sinaleiro piscando, alarme).",
+  "terminals": [
+    {
+      "id": "A1",
+      "role": "coil",
+      "description": "Alimentação/comando (+24 V). Energizado, inicia a contagem.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "15",
+      "role": "contact",
+      "description": "Comum do contato temporizado (reversível).",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "A2",
+      "role": "coil",
+      "description": "Retorno 0 V (M).",
+      "position": {
+        "x": 0.2,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "16",
+      "role": "contact",
+      "description": "Normalmente fechado: abre quando o tempo termina.",
+      "position": {
+        "x": 0.55,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "18",
+      "role": "contact",
+      "description": "Normalmente aberto: fecha quando o tempo termina.",
+      "position": {
+        "x": 0.85,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Bobina energizada"
+    },
+    {
+      "id": "output",
+      "type": "boolean",
+      "default": false,
+      "label": "Contato comutado"
+    },
+    {
+      "id": "delay",
+      "type": "number",
+      "default": 1,
+      "label": "Meio período (ligado = desligado)",
+      "control": {
+        "kind": "slider",
+        "min": 0.2,
+        "max": 10,
+        "step": 0.1,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "elapsed",
+      "type": "number",
+      "default": 0,
+      "label": "Tempo no meio período (ms)"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "A1",
+        "A2"
+      ],
+      "state": "energized",
+      "ratedVoltage": 24
+    },
+    {
+      "type": "timer",
+      "mode": "cycle",
+      "inputs": [
+        "energized"
+      ],
+      "output": "output",
+      "presetState": "delay",
+      "presetUnit": "s",
+      "elapsed": "elapsed"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "15",
+        "18"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "output"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "15",
+        "16"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "output"
+    }
+  ],
+  "appearance": {
+    "widthMm": 22.5,
+    "heightMm": 80,
+    "mount": "din-rail",
+    "bodyColor": "#2f6f9f",
+    "indicatorState": "output",
+    "indicatorColor": "#f6c343"
+  }
+}

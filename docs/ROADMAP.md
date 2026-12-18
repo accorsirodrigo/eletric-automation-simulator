@@ -7,7 +7,7 @@
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
 | F2.1 | Rotas de fio ortogonais ✅, multi-seleção/copiar/colar ✅, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0008](adr/0008-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online ✅ (F5.5) | ✅ |
-| F3 | Tempo virtual (scheduler): behavior `timer` (TON/TOF/TP), relés temporizadores TON e TOF, relé térmico com disparo por tempo e rearme manual — ver [ADR 0009](adr/0009-temporizadores-declarativos.md). Pendentes: modo cíclico (pisca-pisca), estrela-triângulo num componente só, curva de disparo por classe | ✅ |
+| F3 | Tempo virtual (scheduler): behavior `timer` (TON/TOF/TP), relés temporizadores TON e TOF, relé térmico com disparo por tempo e rearme manual — ver [ADR 0009](adr/0009-temporizadores-declarativos.md). Relé pisca-pisca (`timer` modo `cycle`) ✅. Pendentes: estrela-triângulo num componente só, curva de disparo por classe | ✅ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |
 | F5.5 | **Blocos Ladder/ST**: TP, CTU/CTD/CTUD, bordas P/N (R_TRIG/F_TRIG), ADD/SUB/MUL/DIV/LIMIT/SCALE, PID; editor Ladder por toque com paleta e monitoração online — ver [PLC.md](PLC.md#blocos) | ✅ |
@@ -91,7 +91,7 @@ Decisões da avaliação (2026-12):
 3. ✅ Orçamento de corrente: `currentMa` nas cargas, `maxCurrentMa` nas fontes e `outputMaxCurrentMa` nas saídas digitais de CLP/módulos → falha `overload` (só aviso), com exemplo `orcamento-corrente`.
 
 Ainda pendente:
-4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador (vai com a F7.1).
+4. ✅ Módulo relé ativo em nível baixo (`relay-module-5v-1ch-low`) e pull-up interno, entregues com a F7.1; variante com transistor (`relay-module-5v-1ch-transistor`) para ligar direto no Arduino.
 5. Evoluções do orçamento, se fizerem falta: limite em contatos (`contact`, ex.: canal do ULN2003 ~500 mA, contato de relé), consumo próprio do CLP/módulos e corrente das entradas, subtensão em entrada (24 V lendo 5 V como 0).
 
 **Entregue (F7.1, Arduino Uno)** — ver [ADR 0011](adr/0011-firmware-como-dado-em-emulador.md), ficha em `components/arduino-uno` e o behavior `mcu` no [COMPONENT-SDK](COMPONENT-SDK.md#microcontrolador-mcu-f71). Os pré-requisitos abaixo foram cumpridos; o spike rodou em Node num PC (~11× tempo real) — falta medir num celular de entrada. Pendentes: `.hex` dos sketches de exemplo, projeto de exemplo, decisão sobre os 70 mA no IN do `relay-module-5v-1ch` (ver `TRACKING.md`).

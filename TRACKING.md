@@ -90,6 +90,12 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: F3 — `timer` modo `cycle` (pisca-pisca) na engine/schema/tipos/SDK + componente
+  `timer-relay-24vdc-flasher` + teste em `timers.test.ts`. ROADMAP: F3 e item 4 da F7.0 marcados.
+  **Próximo pedido do usuário, se houver tokens:** referência cruzada do esquema através do `timer`
+  (bobina do KT1 deve listar o contato 15-18 e vice-versa — hoje o contato é `controlledBy` o `output` do
+  timer, não o estado da bobina; o esquema deve seguir `timer.inputs` até o `load`). Código em
+  `packages/core/src/schematic*.ts`; exemplo para conferir: `partida-temporizada-termico`.
 - 2026-12-18 — Claude: componente `relay-module-5v-1ch-transistor` (variante para Arduino, 5 mA no IN).
 - 2026-12-18 — Claude: `control.text` opcional (schema/tipos/Device) para o texto do botão; `arduino-uno` 1.0.1
   com RESET rotulado. Branch `feat/f7-1-exemplos`.
