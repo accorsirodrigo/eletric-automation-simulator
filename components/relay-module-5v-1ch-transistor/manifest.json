@@ -1,0 +1,112 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "relay-module-5v-1ch-transistor",
+  "name": "Módulo relé 5 V (1 canal, com transistor)",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "K",
+  "description": "Módulo relé de 1 canal com transistor na entrada, ativo em nível alto: +5 V em IN aciona e o pino de comando fornece só ~5 mA (a bobina puxa do VCC). Ideal para ligar direto num pino de Arduino. Contato reversível seco.",
+  "terminals": [
+    {
+      "id": "VCC",
+      "role": "power",
+      "description": "Alimentação +5 V do módulo — na prática alimenta a bobina; na simulação é só física (o consumo da bobina não entra no orçamento).",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "GND",
+      "role": "coil",
+      "description": "Referência — 0 V da lógica de 5 V.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN",
+      "role": "coil",
+      "description": "Entrada de comando (base do transistor) — +5 V em IN (em relação ao GND) aciona; consome ~5 mA do pino.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "COM",
+      "role": "contact",
+      "description": "Comum do contato — Contato seco, isolado da lógica de 5 V.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NO",
+      "role": "contact",
+      "description": "Normalmente aberto — Fecha com COM quando o relé energiza.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NC",
+      "role": "contact",
+      "description": "Normalmente fechado — Ligado ao COM em repouso; abre quando o relé energiza.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "energized",
+      "type": "boolean",
+      "default": false,
+      "label": "Relé acionado"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "currentMa": 5,
+      "terminals": [
+        "IN",
+        "GND"
+      ],
+      "state": "energized",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "COM",
+        "NO"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "energized"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "COM",
+        "NC"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "energized"
+    }
+  ],
+  "appearance": {
+    "widthMm": 26,
+    "heightMm": 50,
+    "mount": "free",
+    "bodyColor": "#1e5fa8",
+    "indicatorState": "energized",
+    "indicatorColor": "#e3342f"
+  }
+}

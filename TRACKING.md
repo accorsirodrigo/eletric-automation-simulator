@@ -67,7 +67,6 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 1. **`.hex` dos exemplos:** commitar `packages/mcu/fixtures/<sketch>/<sketch>.hex`; criar
    `examples/arduino-*.project.json` com o `firmware` embutido; lista de "firmwares de exemplo" no
    `McuDialog` (importar os `.hex` com `?raw` no Vite); testes da engine com os sketches reais.
-2. **`relay-module-5v-1ch`:** decidir os 70 mA no IN.
 3. **Desempenho em celular:** abrir um projeto com Arduino num celular de entrada e ver o "simulando · X s"
    acompanhar o relógio (meta ≥ 0,5×).
 4. Ideias anotadas: Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
@@ -79,10 +78,11 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
   (*Sketch → Exportar binário compilado*) e salva os `.hex` ao lado; (b) o usuário autoriza rodar o
   toolchain na VM; (c) outro agente com toolchain local gera. **Decisão do usuário (2026-12-18): seguir sem
   os `.hex` por enquanto e pensar depois em como adicionar.** A5/A6 não dependem deles (exemplos ficam para depois).
-- **relay-module-5v-1ch (ativo em nível alto) declara 70 mA no IN.** Ligado direto num pino do Arduino dá
-  aviso de sobrecarga (20 mA). No real o IN passa por transistor (~2–5 mA) e a bobina puxa do VCC. Decidir com o
-  usuário: baixar o `currentMa` do IN (perde o orçamento da fonte) ou modelar a bobina no VCC. O módulo novo
-  `relay-module-5v-1ch-low` (ativo em nível baixo) já usa 5 mA no IN.
+- **relay-module-5v-1ch declara 70 mA no IN** (ligado direto num pino do Arduino dá aviso de sobrecarga).
+  **Resolvido (decisão do usuário, opção 3):** o módulo original ficou como está, porque o exemplo
+  `orcamento-corrente` e 3 testes de `electrical-rules.test.ts` dependem dos 70 mA para estourar a fonte 5 V.
+  Foi criada a variante `relay-module-5v-1ch-transistor` (ativa em nível alto, 5 mA no IN) para uso com
+  Arduino. Limitação conhecida: o consumo da bobina (VCC) não entra no orçamento nas variantes de 5 mA.
 - **avr8js não repete conversões no modo contínuo do ADC (ADATE).** O `analogRead()` do Arduino dispara cada
   conversão (ADSC), então funciona; firmware que use free-running fica com a primeira leitura. Anotar nos limites.
 - **Montagem da pasta na VM:** um arquivo de teste saiu com conteúdo duplicado depois de regravações
@@ -90,6 +90,7 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: componente `relay-module-5v-1ch-transistor` (variante para Arduino, 5 mA no IN).
 - 2026-12-18 — Claude: `control.text` opcional (schema/tipos/Device) para o texto do botão; `arduino-uno` 1.0.1
   com RESET rotulado. Branch `feat/f7-1-exemplos`.
 - 2026-12-18 — Claude: PR #22 mergeado (`ccd7bec`), deploy do GitHub Pages ok. O `package-lock.json` precisou
