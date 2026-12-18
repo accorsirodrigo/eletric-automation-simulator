@@ -235,6 +235,8 @@ export function App() {
     if (sim.error) notify(sim.error, 'error');
   }, [sim.error, notify]);
 
+  // CLPs do projeto: no celular a face do CLP (com o botão Programa) costuma ficar fora da tela
+  const plcIds = [...plcSystems.systems.keys()];
   const programComponent = programFor ? project.components.find((c) => c.id === programFor) : undefined;
   const programBehavior = programComponent ? plcSystems.systems.get(programComponent.id)?.behavior : undefined;
   const faults = sim.frame?.faults ?? [];
@@ -370,6 +372,21 @@ export function App() {
         <button className={drawer === 'inspector' ? 'active' : ''} onClick={() => setDrawer(drawer === 'inspector' ? undefined : 'inspector')}>
           {selection ? 'Propriedades' : 'Projeto'}
         </button>
+        {plcIds.length === 1 && (
+          <button className={`mobile-bar-plc ${programFor ? 'active' : ''}`} onClick={() => setProgramFor(plcIds[0])} title={`Programa do ${plcIds[0]}`}>
+            CLP
+          </button>
+        )}
+        {plcIds.length > 1 && (
+          // vários CLPs: lista nativa (seletor do sistema no celular)
+          <select className="mobile-bar-select" aria-label="Programa do CLP" value="" onChange={(e) => {
+              if (e.target.value) setProgramFor(e.target.value);
+              e.target.blur();
+            }}>
+            <option value="">CLP ▾</option>
+            {plcIds.map((id) => <option key={id} value={id}>Programa do {id}</option>)}
+          </select>
+        )}
         <button className={running ? 'stop' : 'primary'} onClick={toggleRun}>{running ? '■ Parar' : '▶ Simular'}</button>
       </nav>
       {drawer && <div className="drawer-shade" onClick={() => setDrawer(undefined)} />}
