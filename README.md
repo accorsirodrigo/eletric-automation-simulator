@@ -13,7 +13,7 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 |---|---|
 | Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação), trifásico com sentido de giro, ficha ⓘ de cada componente, funciona no celular |
 | Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
-| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
 | Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |

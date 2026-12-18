@@ -12,7 +12,7 @@ import { Inspector } from './components/Inspector';
 import { Library } from './components/Library';
 import { PlcEditor } from './components/PlcEditor';
 import { ModbusPanel } from './components/ModbusPanel';
-import { CHANNEL, type ChannelMsg } from './hmi/HmiApp';
+import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
 type Drawer = 'library' | 'inspector' | undefined;
 
@@ -28,19 +28,41 @@ export function App() {
   const [fitSignal, setFitSignal] = useState(0);
   const [modbusOpen, setModbusOpen] = useState(false);
 
-  // janela de IHM: recebe telas editadas e envia o projeto atualizado
+  // janelas auxiliares (IHM e editor do CLP): projeto, memória ao vivo e programas aplicados
   const channel = useRef<BroadcastChannel>(undefined);
+  const simRef = useRef(sim);
+  simRef.current = sim;
   useEffect(() => {
     const ch = new BroadcastChannel(CHANNEL);
     channel.current = ch;
     ch.onmessage = (e: MessageEvent<ChannelMsg>) => {
-      if (e.data.t === 'hmi') {
-        const hmi = e.data.hmi;
-        update((d) => { d.hmi = hmi; });
-      } else if (e.data.t === 'hello-hmi') ch.postMessage({ t: 'project', project: projectRef.current } satisfies ChannelMsg);
+      const m = e.data;
+      if (m.t === 'hmi') {
+        update((d) => { d.hmi = m.hmi; });
+      } else if (m.t === 'hello-hmi' || m.t === 'hello-plc') {
+        ch.postMessage({ t: 'project', project: projectRef.current } satisfies ChannelMsg);
+        const s = simRef.current;
+        ch.postMessage({ t: 'plc-live', running: s.running, plc: s.frame?.plc ?? {} } satisfies ChannelMsg);
+      } else if (m.t === 'plc-apply') {
+        // programa aplicado no editor em janela própria
+        const s = simRef.current;
+        if (!projectRef.current.components.some((c) => c.id === m.tag)) return;
+        update((d) => { d.components.find((c) => c.id === m.tag)!.program = m.program; });
+        if (s.running) s.program(m.tag, m.program);
+        notifyRef.current(s.running ? `Programa do ${m.tag} carregado no CLP (online).` : `Programa do ${m.tag} salvo.`);
+        ch.postMessage({ t: 'plc-applied', tag: m.tag, nonce: m.nonce, online: s.running } satisfies ChannelMsg);
+      }
     };
     return () => ch.close();
   }, [update]);
+  // memória dos CLPs para os editores em janela própria (~5 Hz)
+  const liveAt = useRef(0);
+  useEffect(() => {
+    const now = performance.now();
+    if (sim.running && now - liveAt.current < 200) return;
+    liveAt.current = now;
+    channel.current?.postMessage({ t: 'plc-live', running: sim.running, plc: sim.frame?.plc ?? {} } satisfies ChannelMsg);
+  }, [sim.frame, sim.running]);
   const projectRef = useRef(project);
   useEffect(() => {
     projectRef.current = project;
@@ -58,6 +80,24 @@ export function App() {
   const notify = useCallback((text: string, kind: 'ok' | 'warn' | 'error' = 'ok') => {
     setToast({ text, kind });
   }, []);
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+
+  // editor do CLP numa janela própria (#plc=<tag>), levando o rascunho do modal
+  const openPlcWindow = (tag: string, draft?: PlcProgram) => {
+    try {
+      if (draft) localStorage.setItem(plcDraftKey(tag), JSON.stringify(draft));
+    } catch {
+      /* sem armazenamento: abre com o programa salvo */
+    }
+    const url = `${location.pathname}${location.search}#plc=${encodeURIComponent(tag)}`;
+    const w = window.open(url, `quadrolab-plc-${tag}`, 'popup,width=1280,height=860');
+    if (!w) {
+      notify('O navegador bloqueou a janela. Permita pop-ups para este site.', 'warn');
+      return;
+    }
+    setProgramFor(undefined);
+  };
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(undefined), toast.kind === 'error' ? 7000 : 3500);
@@ -402,6 +442,7 @@ export function App() {
           mem={sim.frame?.plc[programComponent.id]}
           onApply={(p) => applyProgram(programComponent.id, p)}
           onClose={() => setProgramFor(undefined)}
+          onPopout={(draft) => openPlcWindow(programComponent.id, draft)}
         />
       )}
       {modbusOpen && (

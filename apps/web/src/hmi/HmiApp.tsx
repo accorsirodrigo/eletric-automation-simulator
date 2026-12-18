@@ -11,12 +11,10 @@ import { DEFAULT_BRIDGE_URL } from '../sim/useSimulation';
 import { HmiWidgetView } from './HmiWidget';
 import { resolveTag, useHmiLink } from './useHmiLink';
 
-export const PROJECT_KEY = 'quadrolab:project:v1';
-export const CHANNEL = 'quadrolab';
+import { CHANNEL, PROJECT_KEY, type ChannelMsg } from '../sync';
 const W = 1024;
 const H = 600;
 
-export type ChannelMsg = { t: 'project'; project: Project } | { t: 'hmi'; hmi: HmiConfig } | { t: 'hello-hmi' };
 
 function loadProject(): Project | undefined {
   try {
