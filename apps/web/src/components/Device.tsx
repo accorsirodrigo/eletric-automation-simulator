@@ -1,4 +1,4 @@
-import type { AnalogMeterBehavior, ComponentInstance, PlcExpansionBehavior, PlcRuntimeBehavior, StateDef, ThreePhaseLoadBehavior } from '@quadrolab/core';
+import type { AnalogMeterBehavior, ComponentInstance, PlcExpansionBehavior, PlcRuntimeBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
 import type { StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import { manifestOf } from '../catalog';
@@ -45,6 +45,7 @@ export function Device(p: Props) {
   const motor = m.behaviors.find((b): b is ThreePhaseLoadBehavior => b.type === 'three-phase-load');
   const expansion = m.behaviors.find((b): b is PlcExpansionBehavior => b.type === 'plc-expansion');
   const meter = m.behaviors.find((b): b is AnalogMeterBehavior => b.type === 'analog-meter');
+  const timers = m.behaviors.filter((b): b is TimerBehavior => b.type === 'timer' && !!b.elapsed);
   // endereço global de cada borne de I/O do módulo (ex.: borne I0 do DI8 no slot 1 → I4)
   const globalOf = (terminal: string) => {
     if (!expansion || !p.bus) return undefined;
@@ -93,6 +94,7 @@ export function Device(p: Props) {
           {meter && <MeterFace b={meter} value={p.running ? (p.states[meter.state] as number) : undefined} />}
           {motor && <MotorFace running={p.running && p.states[motor.state] === true} reverse={motor.reverseState ? p.states[motor.reverseState] === true : false} />}
           {!plc && controls.map((s) => <Control key={s.id} def={s} value={p.states[s.id] ?? s.default} running={p.running} onChange={(v) => p.onControl(s.id, v)} />)}
+          {timers.map((b, i) => <TimerFace key={i} b={b} states={p.states} running={p.running} />)}
         </div>
       </foreignObject>
 
@@ -206,6 +208,23 @@ function MeterFace({ b, value }: { b: AnalogMeterBehavior; value?: number }) {
         {ok ? value!.toFixed(2) : '—'} <small>{b.unit}</small>
       </div>
       <div className="meter-track"><div className="meter-fill" style={{ width: `${pct * 100}%` }} /></div>
+    </div>
+  );
+}
+
+const UNIT_MS = { ms: 1, s: 1000, min: 60000 } as const;
+
+/** Contagem de um behavior timer com `elapsed`: decorrido / ajuste e barra de progresso. */
+function TimerFace({ b, states, running }: { b: TimerBehavior; states: Record<string, StateValue>; running: boolean }) {
+  const preset = b.presetState !== undefined ? Number(states[b.presetState] ?? 0) * UNIT_MS[b.presetUnit ?? 's'] : b.presetMs ?? 0;
+  const elapsed = running ? Number(states[b.elapsed!] ?? 0) : 0;
+  const pct = preset > 0 ? Math.max(0, Math.min(1, elapsed / preset)) : 0;
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  const counting = elapsed > 0 && elapsed < preset;
+  return (
+    <div className={`timer-face ${counting ? 'counting' : ''}`} title="Tempo decorrido / tempo ajustado (tempo virtual da simulação)">
+      <span className="timer-value">{s(elapsed)}/{s(preset)} s</span>
+      <div className="meter-track"><div className="timer-fill" style={{ width: `${pct * 100}%` }} /></div>
     </div>
   );
 }

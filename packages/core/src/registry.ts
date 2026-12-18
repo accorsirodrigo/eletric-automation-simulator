@@ -143,6 +143,27 @@ export function validateManifest(input: unknown): string[] {
         if (m.behaviors.some((x) => x.type === 'plc-runtime')) issues.push(`${where}: um componente não pode ser CPU e módulo`);
         break;
       }
+      case 'timer': {
+        b.inputs.forEach((id) => needBoolState(where, id));
+        if (new Set(b.inputs).size !== b.inputs.length) issues.push(`${where}: inputs repetidos`);
+        if (b.inputs.includes(b.output)) issues.push(`${where}: output não pode ser também entrada`);
+        if (b.latch) {
+          if (b.mode !== 'on-delay') issues.push(`${where}: latch só vale para mode on-delay`);
+          const s = states.get(b.output);
+          needBoolState(where, b.output);
+          if (s && s.control?.kind !== 'toggle') issues.push(`${where}: com latch, o estado "${b.output}" precisa de control toggle (rearme)`);
+          if (writtenStates.has(b.output)) issues.push(`${where}: estado "${b.output}" escrito por mais de uma carga`);
+          writtenStates.add(b.output);
+        } else needEngineState(where, b.output);
+        if ((b.presetMs === undefined) === (b.presetState === undefined)) issues.push(`${where}: informe presetMs ou presetState (só um)`);
+        if (b.presetState !== undefined) {
+          const s = states.get(b.presetState);
+          if (!s) issues.push(`${where}: estado "${b.presetState}" não existe`);
+          else if (s.type !== 'number') issues.push(`${where}: estado "${b.presetState}" precisa ser number`);
+        } else if (b.presetUnit !== undefined) issues.push(`${where}: presetUnit só vale com presetState`);
+        if (b.elapsed !== undefined) needNumberEngineState(where, b.elapsed);
+        break;
+      }
       case 'analog-meter':
         b.terminals.forEach((t) => needTerminal(where, t));
         distinct(where, b.terminals);

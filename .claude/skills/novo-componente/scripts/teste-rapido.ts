@@ -14,6 +14,7 @@
  *     { "expect": { "K1.energized": true }, "faults": 0 }
  *   ]
  * }
+ * "advance": ms de tempo virtual a andar no passo, depois do "set" (temporizadores, relé térmico).
  * "faults": número esperado de falhas (curto, tensão incompatível...) naquele passo; omitido = não confere.
  * "expectFault": tipo ou trecho do texto de alguma falha do passo. Tipos: "voltage-mismatch"
  *   (carga ligada em fonte de outra tensão), "short-circuit" (curto), "oscillation" (não converge).
@@ -28,7 +29,7 @@ type Value = boolean | number;
 interface Scenario {
   components: { id: string; type: string; states?: Record<string, Value> }[];
   wires: [string, string][];
-  steps: { set?: Record<string, Value>; expect?: Record<string, Value>; faults?: number; expectFault?: string }[];
+  steps: { set?: Record<string, Value>; advance?: number; expect?: Record<string, Value>; faults?: number; expectFault?: string }[];
 }
 
 const file = process.argv[2];
@@ -69,6 +70,7 @@ sc.steps.forEach((step, n) => {
     const r = ref(k);
     sim.setState(r.component, r.name, v);
   }
+  if (step.advance !== undefined) sim.advance(step.advance);
   const faults = sim.lastResult.faults;
   const label = `passo ${n + 1}`;
   for (const [k, v] of Object.entries(step.expect ?? {})) {

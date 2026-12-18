@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+### Temporizadores e relé térmico por tempo (F3)
+
+- **Behavior `timer`** na engine, em tempo virtual: modos `on-delay` (TON), `off-delay` (TOF) e `pulse` (TP); condição = E de estados boolean; tempo fixo (`presetMs`) ou ajustável por instância (`presetState` + `presetUnit`); tempo decorrido em `elapsed`; `latch` para disparo com rearme manual. Vencimentos são eventos no instante exato de `advance`, então vários passos pequenos dão o mesmo resultado que um grande. ADR 0007.
+- **Componentes novos:** relé temporizador 24 Vcc com retardo na energização (`timer-relay-24vdc-on-delay`) e na desenergização (`timer-relay-24vdc-off-delay`), bornes A1/A2 e contato 15-16/18, ajuste de 0,5 a 60 s.
+- **Relé térmico 1.2.0:** "Sobrecarga simulada" + "Tempo de disparo" (1–60 s). Desarma sozinho após o tempo, fica desarmado até o rearme (desligar o TRIP). O TRIP manual continua igual e projetos antigos não mudam (sobrecarga desligada por padrão). A simulação não calcula corrente: a sobrecarga é um comando do usuário (ver ficha).
+- **Bancada:** a face de qualquer componente com `timer` mostra decorrido/ajuste e uma barra de progresso; a altura da face cresce com os controles.
+- **Exemplo** `partida-temporizada-termico`: partida direta com sinaleiro "motor em regime" após 5 s (TON) e sinaleiro de falha térmica (97-98).
+- **Skill `novo-componente`:** agora cria temporizadores TON/TOF e componentes com disparo por tempo; `teste-rapido.ts` aceita passos `"advance": ms`.
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**

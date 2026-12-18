@@ -277,6 +277,22 @@ export const componentManifestSchema = {
           {
             type: 'object',
             additionalProperties: false,
+            required: ['type', 'mode', 'inputs', 'output'],
+            properties: {
+              type: { const: 'timer' },
+              mode: { enum: ['on-delay', 'off-delay', 'pulse'] },
+              inputs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+              output: { type: 'string' },
+              presetMs: { type: 'number', minimum: 0 },
+              presetState: { type: 'string' },
+              presetUnit: { enum: ['ms', 's', 'min'] },
+              elapsed: { type: 'string' },
+              latch: { type: 'boolean' },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
             required: ['type', 'terminals'],
             properties: {
               type: { const: 'bridge' },

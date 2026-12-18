@@ -247,8 +247,37 @@ export interface AnalogMeterBehavior {
   unit: string;
 }
 
+/**
+ * Temporizador declarativo dirigido pelo tempo virtual da engine (`advance(ms)`).
+ * A condição de entrada é o E (AND) dos estados boolean de `inputs`; o resultado vai para `output`.
+ * - on-delay (TON): output liga após o preset com a condição verdadeira; cai junto com a condição.
+ * - off-delay (TOF): output liga junto com a condição; desliga o preset depois que ela cai.
+ * - pulse (TP): na borda de subida da condição, output fica ligado pelo preset (não redisparável).
+ * `latch` (só on-delay): ao completar, escreve true em output e não limpa; o usuário rearma
+ * desligando o estado (que então precisa de control toggle). Ex.: relé térmico.
+ */
+export interface TimerBehavior {
+  type: 'timer';
+  mode: 'on-delay' | 'off-delay' | 'pulse';
+  /** Estados boolean do componente; condição = todos verdadeiros. */
+  inputs: string[];
+  /** Estado boolean escrito pelo temporizador. */
+  output: string;
+  /** Tempo fixo em ms (use presetMs OU presetState). */
+  presetMs?: number;
+  /** Estado number com o tempo ajustável por instância (slider/selector). */
+  presetState?: string;
+  /** Unidade de presetState (padrão "s"). */
+  presetUnit?: 'ms' | 's' | 'min';
+  /** Estado number calculado com o tempo decorrido em ms (para a UI e o Modbus). */
+  elapsed?: string;
+  /** Só on-delay: ao completar, liga output e mantém até o rearme manual. */
+  latch?: boolean;
+}
+
 export type BehaviorDef =
   | PowerSourceBehavior
+  | TimerBehavior
   | AnalogSourceBehavior
   | PlcRuntimeBehavior
   | PlcExpansionBehavior

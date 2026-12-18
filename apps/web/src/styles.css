@@ -403,6 +403,10 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .meter-value.bad { color: var(--danger); }
 .meter-track { height: 6px; border-radius: 3px; background: #1b2638; overflow: hidden; }
 .meter-fill { height: 100%; background: #38bdf8; transition: width .2s; }
+.timer-face { display: flex; flex-direction: column; gap: 3px; padding: 2px 0; }
+.timer-value { font: 600 11px/1.1 ui-monospace, Consolas, monospace; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; }
+.timer-face.counting .timer-value { color: #f6c343; }
+.timer-fill { height: 100%; background: #f6c343; }
 
 /* ------------------------------ editor Ladder (blocos) ------------------------------ */
 .ld-head-actions { display: flex; gap: 4px; }

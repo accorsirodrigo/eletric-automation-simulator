@@ -41,7 +41,8 @@ function frame(): Frame {
 
 function publish(force = false) {
   const now = performance.now();
-  if (!sim || (!force && !dirty && now - lastPost < 50)) return;
+  // mudanças publicam em até ~30 ms; sem mudanças, a cada 50 ms (temporizadores mudam o tempo decorrido a cada tick)
+  if (!sim || (!force && now - lastPost < (dirty ? 30 : 50))) return;
   dirty = false;
   lastPost = now;
   post({ t: 'frame', frame: frame() });
