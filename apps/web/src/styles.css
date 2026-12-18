@@ -283,8 +283,10 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 /* ------------------------------ mobile ------------------------------ */
 
 @media (max-width: 960px) {
-  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: 'top' 'stage' 'bar'; }
-  .toolbar { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* minmax(0, 1fr) + min-width: 0: a barra rola dentro da tela em vez de alargar a página (o que
+     fazia o navegador móvel reduzir o layout e deslocar modais) */
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: 'top' 'stage' 'bar'; }
+  .toolbar { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
   .toolbar::-webkit-scrollbar { display: none; }
   .tool-group { flex-wrap: nowrap; }
   .brand span:last-child, .run-group .run, .run-group .stop { display: none; }
@@ -305,6 +307,10 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
   }
   .mobile-bar button { flex: 1; min-height: 44px; font-size: 14px; }
   .mobile-bar button.active { background: #1e3a5f; border-color: #2f6feb; }
+  .mobile-bar button, .mobile-bar .mobile-bar-select { min-width: 0; }
+  .mobile-bar-select, .mobile-bar button.mobile-bar-plc { flex: 0.6; min-height: 44px; font-size: 14px; text-align: center; }
+  /* 16px evita o zoom automático do navegador móvel ao focar o select */
+  .mobile-bar-select { font-size: 16px; }
   .lib-add { min-height: 46px; }
   .plc-editor.with-monitor { grid-template-columns: 1fr; }
   .plc-editor-side { max-height: 200px; }

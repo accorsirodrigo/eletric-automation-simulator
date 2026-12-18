@@ -13,6 +13,12 @@
 - **Modbus:** CV dos contadores em IR 400.. (INT16) e SP/PV/saída dos PID em IR 500.. (float32).
 - CLP genérico 1.2.0; exemplo `clp-ladder-pid-nivel`; ADR 0006. *Converter Ladder → ST* cobre todos os blocos (agora em `@quadrolab/plc`).
 
+### Celular
+
+- Botão **CLP** na barra inferior abre o programa direto (com vários CLPs, uma lista para escolher). Antes o botão "Programa" ficava só na face do CLP, que no celular costuma ficar fora da tela.
+- O enquadramento no celular começa no primeiro componente, e não na borda vazia da placa.
+- A barra do topo rola dentro da tela em vez de alargar a página. Antes, o navegador reduzia o layout e os modais (como o editor do CLP) abriam deslocados.
+
 ### Esquema elétrico
 
 - **Esquema elétrico:** os pontos de I/O dos módulos de expansão passam a mostrar o endereço do programa (numeração contínua: borne I0 do DI8 no slot 1 = **I4**), com o borne físico ao lado. Antes aparecia o endereço local do manifesto, que se confundia com as entradas da CPU.

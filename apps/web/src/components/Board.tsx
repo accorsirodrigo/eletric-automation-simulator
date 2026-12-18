@@ -52,14 +52,20 @@ export function Board(props: Props) {
 
   const board = project.board ?? { widthMm: 1300, heightMm: 820, rails: [] };
 
+  // posições lidas por ref: o enquadramento só roda ao abrir/ajustar, não a cada edição
+  const components = useRef(project.components);
+  components.current = project.components;
+
   const fit = useCallback(() => {
     const el = svg.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (r.width < 700) {
-      // celular: encaixa pela altura (legível) e começa no canto esquerdo; arraste para o lado
+      // celular: encaixa pela altura (legível) e começa no componente mais à esquerda; arraste para o lado
       const k = Math.min(1, r.height / (board.heightMm + 40));
-      setView({ k, x: 10, y: (r.height - board.heightMm * k) / 2 });
+      const xs = components.current.map((c) => c.position?.x).filter((x): x is number => x !== undefined);
+      const left = xs.length ? Math.max(0, Math.min(...xs) - 16) : 0;
+      setView({ k, x: 10 - left * k, y: (r.height - board.heightMm * k) / 2 });
       return;
     }
     const k = Math.min(r.width / (board.widthMm + 40), r.height / (board.heightMm + 40));
