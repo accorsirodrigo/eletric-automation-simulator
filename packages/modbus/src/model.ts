@@ -168,6 +168,13 @@ export class SimulationModbusModel implements ModbusDataModel {
       }
       case 'plc-timer':
         return uint32ToRegs(mem.timers[s.address]?.elapsedMs ?? 0, this.order);
+      case 'plc-counter':
+        return [int16ToReg(mem.counters?.[s.address]?.cv ?? 0)];
+      case 'plc-pid': {
+        const pid = mem.pids?.[s.address];
+        const v = pid ? pid[s.field] : 0;
+        return float32ToRegs(v == null ? NaN : v, this.order);
+      }
     }
   }
 

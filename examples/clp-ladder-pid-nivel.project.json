@@ -1,0 +1,511 @@
+{
+  "formatVersion": 1,
+  "name": "CLP Ladder · controle de nível com PID (SCALE, TON, borda e contador)",
+  "components": [
+    {
+      "id": "PS1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 35,
+        "y": 70
+      }
+    },
+    {
+      "id": "S1",
+      "type": "toggle-switch-no",
+      "label": "Habilita PID",
+      "position": {
+        "x": 200,
+        "y": 70
+      }
+    },
+    {
+      "id": "S2",
+      "type": "toggle-switch-no",
+      "label": "Manual",
+      "position": {
+        "x": 320,
+        "y": 70
+      }
+    },
+    {
+      "id": "S3",
+      "type": "toggle-switch-no",
+      "label": "Reconhece alarmes",
+      "position": {
+        "x": 440,
+        "y": 70
+      }
+    },
+    {
+      "id": "LT1",
+      "type": "analog-source-4-20ma",
+      "label": "Transmissor de nível",
+      "position": {
+        "x": 35,
+        "y": 420
+      },
+      "states": {
+        "value": 8
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 240,
+        "y": 280
+      },
+      "program": {
+        "language": "ladder",
+        "rungs": [
+          {
+            "comment": "Inicialização (1ª varredura): setpoint 50,0 % em MW0",
+            "branches": [
+              [
+                {
+                  "kind": "nc",
+                  "address": "M0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "move",
+              "address": "MW0",
+              "value": 500
+            }
+          },
+          {
+            "comment": "Marca a inicialização como feita",
+            "branches": [
+              [
+                {
+                  "kind": "nc",
+                  "address": "M0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "set",
+              "address": "M0"
+            }
+          },
+          {
+            "comment": "Nível em décimos de %: LT1 4–20 mA → 0–1000",
+            "branches": [
+              [
+                {
+                  "kind": "nc",
+                  "address": "M7"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "scale",
+              "address": "MW1",
+              "in": "AI1",
+              "inMin": 4,
+              "inMax": 20,
+              "outMin": 0,
+              "outMax": 1000
+            }
+          },
+          {
+            "comment": "PID de nível: S1 habilita, S2 = manual (12 mA); válvula de enchimento em AQ0 (4–20 mA)",
+            "branches": [
+              [
+                {
+                  "kind": "no",
+                  "address": "I0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "pid",
+              "address": "PID0",
+              "output": "AQ0",
+              "sp": "MW0",
+              "pv": "MW1",
+              "kp": 0.04,
+              "ti": 15,
+              "td": 0,
+              "sampleMs": 100,
+              "outMin": 4,
+              "outMax": 20,
+              "manual": "I1",
+              "manualValue": 12
+            }
+          },
+          {
+            "comment": "Abertura da válvula em % (MW2) para a IHM",
+            "branches": [
+              [
+                {
+                  "kind": "nc",
+                  "address": "M7"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "scale",
+              "address": "MW2",
+              "in": "PID0.OUT",
+              "inMin": 4,
+              "inMax": 20,
+              "outMin": 0,
+              "outMax": 100
+            }
+          },
+          {
+            "comment": "Nível alto (≥ 90 %) por 2 s",
+            "branches": [
+              [
+                {
+                  "kind": "compare",
+                  "address": "MW1",
+                  "op": ">=",
+                  "value": 900
+                }
+              ]
+            ],
+            "output": {
+              "kind": "ton",
+              "address": "T0",
+              "presetMs": 2000
+            }
+          },
+          {
+            "comment": "H1: alarme de nível alto",
+            "branches": [
+              [
+                {
+                  "kind": "no",
+                  "address": "T0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "coil",
+              "address": "Q0"
+            }
+          },
+          {
+            "comment": "Conta os alarmes de nível alto (borda de subida)",
+            "branches": [
+              [
+                {
+                  "kind": "p",
+                  "address": "T0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "ctu",
+              "address": "C0",
+              "preset": 3,
+              "reset": "I2"
+            }
+          },
+          {
+            "comment": "H2: PID em automático",
+            "branches": [
+              [
+                {
+                  "kind": "no",
+                  "address": "I0"
+                },
+                {
+                  "kind": "nc",
+                  "address": "I1"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "coil",
+              "address": "Q1"
+            }
+          },
+          {
+            "comment": "H3: 3 alarmes ou mais — reconhecer em S3 (I2)",
+            "branches": [
+              [
+                {
+                  "kind": "no",
+                  "address": "C0"
+                }
+              ]
+            ],
+            "output": {
+              "kind": "coil",
+              "address": "Q2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "SM1",
+      "type": "plc-exp-aq2-ma",
+      "position": {
+        "x": 548,
+        "y": 280
+      },
+      "expansionOf": "PLC1",
+      "slot": 1
+    },
+    {
+      "id": "FV1",
+      "type": "analog-meter-ma",
+      "label": "Válvula de enchimento",
+      "position": {
+        "x": 560,
+        "y": 540
+      }
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-red",
+      "label": "Nível alto",
+      "position": {
+        "x": 240,
+        "y": 560
+      }
+    },
+    {
+      "id": "H2",
+      "type": "pilot-lamp-24vdc-green",
+      "label": "Automático",
+      "position": {
+        "x": 330,
+        "y": 560
+      }
+    },
+    {
+      "id": "H3",
+      "type": "pilot-lamp-24vdc-yellow",
+      "label": "Alarmes repetidos",
+      "position": {
+        "x": 420,
+        "y": 560
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I0"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S2",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "S2",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I1"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S3",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "S3",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I2"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "LT1",
+        "terminal": "SIG"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "AI1"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "LT1",
+        "terminal": "COM"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "SM1",
+        "terminal": "AQ0"
+      },
+      "to": {
+        "component": "FV1",
+        "terminal": "SIG"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "SM1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "FV1",
+        "terminal": "COM"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q1"
+      },
+      "to": {
+        "component": "H2",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "H2",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w17",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q2"
+      },
+      "to": {
+        "component": "H3",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w18",
+      "from": {
+        "component": "H3",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    }
+  ]
+}

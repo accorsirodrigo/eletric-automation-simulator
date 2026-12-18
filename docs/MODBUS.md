@@ -50,6 +50,8 @@ Endereços base 0 no protocolo. "Notação" é a convenção 1-based usada em SC
 | AI0, AI1 (engenharia) | Input registers | 100–103 | 30101–30104 | FLOAT32 (2 regs) | leitura |
 | T0..T3 decorrido | Input registers | 200–207 | 30201–30208 | UINT32 ms (2 regs) | leitura |
 | AQ0.. (engenharia) | Input registers | 300+ | 30301+ | FLOAT32 (2 regs) | leitura |
+| C0..C7 valor atual (CV) | Input registers | 400–407 | 30401–30408 | INT16 com sinal | leitura |
+| PID0, PID1: SP, PV, saída | Input registers | 500–511 | 30501–30512 | FLOAT32 (2 regs cada; 6 por malha) | leitura |
 
 **Com módulos de expansão** o mapa cresce na mesma ordem dos endereços do programa: I4.. continuam em discrete inputs 4.., Q4.. em coils 4.., AI2.. em IR 2.. (bruto) e 104.. (float), AQ em IR 300+. Com até 8 módulos DO8 as saídas chegam a Q67 (coil 67), antes das memórias M em 100. Se um CLP personalizado fizer áreas se sobreporem, o painel Modbus acusa.
 
@@ -58,6 +60,7 @@ Endereços base 0 no protocolo. "Notação" é a convenção 1-based usada em SC
 - **Ordem das words** (float32/uint32): `ABCD` (word alta primeiro, o padrão) ou `CDAB` (word swap), em `modbus.wordOrder` ou no painel Modbus.
 - **Q é do programa**: o CLP reescreve as saídas a cada ciclo, por isso a escrita é recusada. Para comandar o CLP, escreva em **M** (comandos) ou **MW** (setpoints) e leia no programa.
 - **Escritas** valem a partir do próximo ciclo de varredura.
+- **Contadores e PID** são só leitura: PIDx ocupa 6 registradores a partir de `pidFloat + 6·x` (SP, PV, saída). PV inválido = NaN. Para ajustar setpoint/ganhos pelo SCADA, aponte o bloco para uma MW (`"sp": "MW0"`) e escreva no holding register. Áreas opcionais no manifesto (`counterValue`, `pidFloat`); com até 8 módulos AQ2 as AQ vão até o IR 333, antes dos contadores em 400.
 
 O mapa vem do manifesto (`plc-runtime.modbus`). Um CLP de outro fabricante, com outro layout, é só outro manifesto; a validação recusa áreas sobrepostas.
 

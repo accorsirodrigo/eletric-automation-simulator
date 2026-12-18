@@ -11,19 +11,32 @@
  *   IF AI0 * 100 > MW1 THEN ...        (* MW1 pode ser um setpoint escrito via Modbus *)
  *   AQ0 := MW2 / 100.0;                (* saída analógica em unidade de engenharia (V, mA) *)
  *
+ * Blocos com estado (declarados em VAR; temporizador sem VAR = TON, contador sem VAR = CTU):
+ *   VAR T1 : TP; C0 : CTU; C1 : CTUD; Borda : R_TRIG; PID0 : PID; END_VAR
+ *   T1(IN := I0, PT := MW3);           (* PT em ms: T#.. ou expressão *)
+ *   C0(CU := I0, R := I1, PV := 10);   Q0 := C0.Q;  MW4 := C0.CV;
+ *   C1(CU := I0, CD := I2, R := I1, LD := I3, PV := 5);   C1.QU / C1.QD
+ *   Borda(CLK := I0);  IF Borda.Q THEN ... END_IF;       (* R_TRIG/F_TRIG: nome livre *)
+ *   PID0(SP := MW0 / 10.0, PV := AI1, KP := 2.0, TI := 8.0, TD := 0, CYCLE := T#100ms,
+ *        OUT_MIN := 4, OUT_MAX := 20, MAN := I3, MAN_VAL := 12, INVERT := FALSE, OUT => AQ0);
+ *   Funções: MIN(a, b), MAX(a, b), LIMIT(mn, x, mx), ABS(x), SCALE(x, inMin, inMax, outMin, outMax).
+ *
  * Operadores: NOT, AND (&), OR, XOR, = <> < <= > >=, + - * /, parênteses. Comentários (* *) e //.
  */
 import type { CompareOp } from '@quadrolab/core';
+import { scaleExpr } from './ladder';
 import {
   AddressChecker,
   PlcCompileError,
-  checkTimerUniqueness,
+  checkInstanceUniqueness,
   type BoolExpr,
   type CompileIssue,
   type CompiledProgram,
+  type CounterKind,
   type NumExpr,
   type PlcAddressSpace,
   type Stmt,
+  type TimerKind,
 } from './ir';
 
 type TokType = 'id' | 'num' | 'time' | 'op' | 'eof';
@@ -36,7 +49,12 @@ interface Tok {
 
 const KEYWORDS = new Set([
   'IF', 'THEN', 'ELSIF', 'ELSE', 'END_IF', 'AND', 'OR', 'XOR', 'NOT', 'TRUE', 'FALSE', 'VAR', 'END_VAR', 'TON', 'TOF', 'MOD',
+  'TP', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'PID',
 ]);
+
+const FUNCTIONS = new Set(['MIN', 'MAX', 'LIMIT', 'ABS', 'SCALE']);
+const TIMER_TYPES: Record<string, TimerKind> = { TON: 'ton', TOF: 'tof', TP: 'tp' };
+const COUNTER_TYPES: Record<string, CounterKind> = { CTU: 'ctu', CTD: 'ctd', CTUD: 'ctud' };
 
 class StSyntaxError extends Error {
   constructor(
@@ -108,7 +126,7 @@ function tokenize(src: string): Tok[] {
       i += id[0].length;
       continue;
     }
-    const op = /^(:=|<>|<=|>=|[=<>+\-*/();,.:&])/.exec(src.slice(i));
+    const op = /^(:=|=>|<>|<=|>=|[=<>+\-*/();,.:&])/.exec(src.slice(i));
     if (op) {
       toks.push({ t: 'op', v: op[0], line });
       i += op[0].length;
@@ -125,7 +143,11 @@ type Typed = { type: 'bool'; e: BoolExpr } | { type: 'num'; e: NumExpr };
 class Parser {
   private p = 0;
   readonly issues: CompileIssue[] = [];
-  private readonly timerKinds = new Map<string, 'ton' | 'tof'>();
+  private readonly timerKinds = new Map<string, TimerKind>();
+  private readonly counterKinds = new Map<string, CounterKind>();
+  /** Instâncias locais de R_TRIG/F_TRIG declaradas em VAR. */
+  private readonly trigs = new Map<string, 'rise' | 'fall'>();
+  private readonly pidsDeclared = new Set<string>();
   readonly timerLines = new Map<string, number>();
 
   constructor(
@@ -173,11 +195,23 @@ class Parser {
       if (name.t !== 'id') throw new StSyntaxError(`nome de variável esperado, encontrado "${name.v}"`, name.line);
       this.expect(':');
       const type = this.next();
-      if (type.v !== 'TON' && type.v !== 'TOF') {
-        this.semantic(`tipo "${type.v}" não suportado em VAR (somente TON/TOF para temporizadores)`, type.line);
-      } else if (!this.check.isTimer(name.v)) {
-        this.semantic(`"${name.v}" não é um temporizador deste CLP`, name.line);
-      } else this.timerKinds.set(name.v, type.v === 'TON' ? 'ton' : 'tof');
+      const t = type.v;
+      if (TIMER_TYPES[t]) {
+        if (!this.check.isTimer(name.v)) this.semantic(`"${name.v}" não é um temporizador deste CLP`, name.line);
+        else this.timerKinds.set(name.v, TIMER_TYPES[t]!);
+      } else if (COUNTER_TYPES[t]) {
+        if (!this.check.isCounter(name.v)) this.semantic(`"${name.v}" não é um contador deste CLP`, name.line);
+        else this.counterKinds.set(name.v, COUNTER_TYPES[t]!);
+      } else if (t === 'R_TRIG' || t === 'F_TRIG') {
+        if (this.check.isBit(name.v) || this.check.numeric(name.v) || this.check.isPid(name.v) || KEYWORDS.has(name.v) || FUNCTIONS.has(name.v)) {
+          this.semantic(`"${name.v}" é um endereço ou palavra reservada; escolha outro nome para o ${t}`, name.line);
+        } else this.trigs.set(name.v, t === 'R_TRIG' ? 'rise' : 'fall');
+      } else if (t === 'PID') {
+        if (!this.check.isPid(name.v)) this.semantic(`"${name.v}" não é uma malha PID deste CLP`, name.line);
+        else this.pidsDeclared.add(name.v);
+      } else {
+        this.semantic(`tipo "${t}" não suportado em VAR (use TON, TOF, TP, CTU, CTD, CTUD, R_TRIG, F_TRIG ou PID)`, type.line);
+      }
       this.expect(';');
     }
   }
@@ -197,7 +231,7 @@ class Parser {
     if (this.accept('IF')) return this.ifStmt();
     if (t.t !== 'id' || KEYWORDS.has(t.v)) throw new StSyntaxError(`instrução inesperada "${t.v}"`, t.line);
     this.next();
-    if (this.is('(')) return this.timerCall(t);
+    if (this.is('(')) return this.fbCall(t);
     this.expect(':=', '":=" ou "("');
     const value = this.expr();
     this.expect(';');
@@ -214,27 +248,188 @@ class Parser {
     return { k: 'assign', addr: t.v, e: this.asBool(value, t.line) };
   }
 
-  private timerCall(name: Tok): Stmt {
+  /** Lê a lista de parâmetros "(A := expr, B => destino, ...)" de uma chamada de bloco. */
+  private args(name: Tok, allowed: string[]): Map<string, { v: Typed; line: number; out?: Tok; time?: boolean }> {
+    const got = new Map<string, { v: Typed; line: number; out?: Tok; time?: boolean }>();
     this.expect('(');
-    let input: BoolExpr | undefined;
-    let pt: number | undefined;
     do {
       const arg = this.next();
-      this.expect(':=');
-      if (arg.v === 'IN') input = this.asBool(this.expr(), arg.line);
-      else if (arg.v === 'PT') {
-        const v = this.next();
-        if (v.t === 'time' || v.t === 'num') pt = v.n;
-        else throw new StSyntaxError('PT deve ser um tempo (ex.: T#2s) ou número de ms', v.line);
-      } else throw new StSyntaxError(`parâmetro "${arg.v}" desconhecido (use IN e PT)`, arg.line);
+      if (!allowed.includes(arg.v)) throw new StSyntaxError(`parâmetro "${arg.v}" desconhecido em ${name.v} (use ${allowed.join(', ')})`, arg.line);
+      if (got.has(arg.v)) this.semantic(`${name.v}: parâmetro ${arg.v} repetido`, arg.line);
+      if (this.accept('=>')) {
+        const dst = this.next();
+        got.set(arg.v, { v: { type: 'num', e: { k: 'num', v: 0 } }, line: arg.line, out: dst });
+        continue;
+      }
+      this.expect(':=', '":=" ou "=>"');
+      const time = this.peek().t === 'time' && (this.is(',', 1) || this.is(')', 1));
+      got.set(arg.v, { v: this.expr(), line: arg.line, time });
     } while (this.accept(','));
     this.expect(')');
     this.expect(';');
-    if (!this.check.isTimer(name.v)) this.semantic(`"${name.v}" não é um temporizador deste CLP`, name.line);
+    return got;
+  }
+
+  private fbCall(name: Tok): Stmt {
+    const id = name.v;
+    if (this.check.isTimer(id)) return this.timerCall(name);
+    if (this.check.isCounter(id)) return this.counterCall(name);
+    if (this.trigs.has(id)) {
+      const a = this.args(name, ['CLK']);
+      const clk = a.get('CLK');
+      if (!clk) this.semantic(`${id}: falta CLK`, name.line);
+      this.timerLines.set(id, name.line);
+      return { k: 'trig', id, dir: this.trigs.get(id)!, clk: clk ? this.asBool(clk.v, clk.line) : { k: 'lit', v: false } };
+    }
+    if (this.check.isPid(id)) return this.pidCall(name);
+    throw new StSyntaxError(`"${id}" não é um bloco chamável (temporizador, contador, PID ou R_TRIG/F_TRIG declarado em VAR)`, name.line);
+  }
+
+  private timerCall(name: Tok): Stmt {
+    const a = this.args(name, ['IN', 'PT']);
+    const input = a.get('IN');
+    const pt = a.get('PT');
     if (!input) this.semantic(`${name.v}: falta IN`, name.line);
-    if (pt === undefined) this.semantic(`${name.v}: falta PT`, name.line);
+    if (!pt) this.semantic(`${name.v}: falta PT`, name.line);
     this.timerLines.set(name.v, name.line);
-    return { k: 'timer', kind: this.timerKinds.get(name.v) ?? 'ton', addr: name.v, in: input ?? { k: 'lit', v: false }, presetMs: pt ?? 0 };
+    return {
+      k: 'timer',
+      kind: this.timerKinds.get(name.v) ?? 'ton',
+      addr: name.v,
+      in: input ? this.asBool(input.v, input.line) : { k: 'lit', v: false },
+      pt: pt ? this.asNum(pt.v, pt.line) : { k: 'num', v: 0 },
+    };
+  }
+
+  private counterCall(name: Tok): Stmt {
+    const kind = this.counterKinds.get(name.v) ?? 'ctu';
+    const params = { ctu: ['CU', 'R', 'PV'], ctd: ['CD', 'LD', 'PV'], ctud: ['CU', 'CD', 'R', 'LD', 'PV'] }[kind];
+    const a = this.args(name, params);
+    const bit = (p: string): BoolExpr => {
+      const x = a.get(p);
+      return x ? this.asBool(x.v, x.line) : { k: 'lit', v: false };
+    };
+    const pv = a.get('PV');
+    if (!pv) this.semantic(`${name.v}: falta PV`, name.line);
+    if (kind !== 'ctd' && !a.has('CU')) this.semantic(`${name.v}: falta CU`, name.line);
+    if (kind === 'ctd' && !a.has('CD')) this.semantic(`${name.v}: falta CD`, name.line);
+    this.timerLines.set(name.v, name.line);
+    return { k: 'counter', kind, addr: name.v, cu: bit('CU'), cd: bit('CD'), r: bit('R'), ld: bit('LD'), pv: pv ? this.asNum(pv.v, pv.line) : { k: 'num', v: 0 } };
+  }
+
+  private pidCall(name: Tok): Stmt {
+    const a = this.args(name, ['EN', 'SP', 'PV', 'KP', 'TI', 'TD', 'CYCLE', 'OUT_MIN', 'OUT_MAX', 'MAN', 'MAN_VAL', 'INVERT', 'OUT']);
+    const id = name.v;
+    const num = (p: string, def?: number): NumExpr => {
+      const x = a.get(p);
+      if (!x) {
+        if (def === undefined) this.semantic(`${id}: falta ${p}`, name.line);
+        return { k: 'num', v: def ?? 0 };
+      }
+      if (x.out) this.semantic(`${id}: ${p} é entrada; use ":="`, x.line);
+      const e = this.asNum(x.v, x.line);
+      // TI/TD em segundos: literal de tempo (ms) é convertido
+      return x.time && (p === 'TI' || p === 'TD') && e.k === 'num' ? { k: 'num', v: e.v / 1000 } : e;
+    };
+    const konst = (p: string, def?: number): number => {
+      const e = num(p, def);
+      const v = foldConst(e);
+      if (v === undefined) {
+        this.semantic(`${id}: ${p} deve ser constante`, a.get(p)!.line);
+        return 0;
+      }
+      return v;
+    };
+    const flag = (p: string): BoolExpr => {
+      const x = a.get(p);
+      return x ? this.asBool(x.v, x.line) : { k: 'lit', v: false };
+    };
+    const outArg = a.get('OUT');
+    let out: { k: 'word' | 'aq'; addr: string } = { k: 'word', addr: '?' };
+    if (!outArg?.out) this.semantic(`${id}: informe a saída com OUT => AQx ou MWx`, name.line);
+    else {
+      const t = this.check.numTarget(outArg.out.v);
+      if (!t) this.semantic(`${id}: OUT deve ser AQx ou MWx, recebeu "${outArg.out.v}"`, outArg.line);
+      else out = t;
+    }
+    const inv = a.get('INVERT');
+    const invert = inv ? this.asBool(inv.v, inv.line) : { k: 'lit' as const, v: false };
+    if (invert.k !== 'lit') this.semantic(`${id}: INVERT deve ser TRUE ou FALSE`, inv!.line);
+    const outMin = konst('OUT_MIN');
+    const outMax = konst('OUT_MAX');
+    if (outMin >= outMax) this.semantic(`${id}: OUT_MIN deve ser menor que OUT_MAX`, name.line);
+    const sampleMs = konst('CYCLE', 0);
+    if (sampleMs < 0) this.semantic(`${id}: CYCLE não pode ser negativo`, name.line);
+    this.timerLines.set(id, name.line);
+    return {
+      k: 'pid',
+      addr: id,
+      en: a.has('EN') ? flag('EN') : { k: 'lit', v: true },
+      sp: num('SP'),
+      pv: num('PV'),
+      out,
+      kp: num('KP'),
+      ti: num('TI', 0),
+      td: num('TD', 0),
+      sampleMs,
+      outMin,
+      outMax,
+      manual: flag('MAN'),
+      manualValue: num('MAN_VAL', outMin),
+      invert: invert.k === 'lit' && invert.v,
+    };
+  }
+
+  private member(t: Tok, member: Tok): Typed {
+    const m = member.v;
+    if (this.check.isTimer(t.v)) {
+      if (m === 'Q') return { type: 'bool', e: { k: 'bit', addr: t.v } };
+      if (m === 'ET') return { type: 'num', e: { k: 'et', addr: t.v } };
+      throw new StSyntaxError(`membro "${m}" desconhecido em temporizador (use .Q ou .ET)`, member.line);
+    }
+    if (this.check.isCounter(t.v)) {
+      if (m === 'Q' || m === 'QU') return { type: 'bool', e: { k: 'bit', addr: t.v } };
+      if (m === 'QD') return { type: 'bool', e: { k: 'ctrQd', addr: t.v } };
+      if (m === 'CV') return { type: 'num', e: { k: 'cv', addr: t.v } };
+      throw new StSyntaxError(`membro "${m}" desconhecido em contador (use .Q, .QU, .QD ou .CV)`, member.line);
+    }
+    if (this.trigs.has(t.v)) {
+      if (m === 'Q') return { type: 'bool', e: { k: 'trigQ', id: t.v } };
+      throw new StSyntaxError(`membro "${m}" desconhecido em ${t.v} (use .Q)`, member.line);
+    }
+    if (this.check.isPid(t.v)) {
+      if (m === 'OUT') return { type: 'num', e: { k: 'pidOut', addr: t.v } };
+      throw new StSyntaxError(`membro "${m}" desconhecido em PID (use .OUT)`, member.line);
+    }
+    this.semantic(`"${t.v}" não é temporizador, contador, PID nem R_TRIG/F_TRIG para usar .${m}`, t.line);
+    return { type: 'bool', e: { k: 'lit', v: false } };
+  }
+
+  private funcCall(t: Tok): Typed {
+    this.expect('(');
+    const args: NumExpr[] = [];
+    if (!this.is(')')) {
+      do args.push(this.asNum(this.expr(), t.line));
+      while (this.accept(','));
+    }
+    this.expect(')');
+    const arity: Record<string, number> = { MIN: 2, MAX: 2, LIMIT: 3, ABS: 1, SCALE: 5 };
+    if (args.length !== arity[t.v]) {
+      this.semantic(`${t.v} espera ${arity[t.v]} argumento(s), recebeu ${args.length}`, t.line);
+      return { type: 'num', e: { k: 'num', v: 0 } };
+    }
+    if (t.v === 'SCALE') {
+      const k = args.slice(1).map(foldConst);
+      if (k.some((x) => x === undefined)) {
+        this.semantic('SCALE: inMin, inMax, outMin e outMax devem ser constantes', t.line);
+        return { type: 'num', e: { k: 'num', v: 0 } };
+      }
+      const [inMin, inMax, outMin, outMax] = k as number[];
+      if (inMin === inMax) this.semantic('SCALE: inMin e inMax iguais', t.line);
+      return { type: 'num', e: scaleExpr(args[0]!, inMin!, inMax!, outMin!, outMax!, false) };
+    }
+    const fn = t.v.toLowerCase() as 'min' | 'max' | 'limit' | 'abs';
+    return { type: 'num', e: { k: 'fn', fn, args } };
   }
 
   private ifStmt(): Stmt {
@@ -351,13 +546,8 @@ class Parser {
         return { type: 'bool', e: { k: 'valid', addr: a.v } };
       }
       if (KEYWORDS.has(t.v)) throw new StSyntaxError(`"${t.v}" inesperado em expressão`, t.line);
-      if (this.accept('.')) {
-        const member = this.next();
-        if (!this.check.isTimer(t.v)) this.semantic(`"${t.v}" não é temporizador para usar .${member.v}`, t.line);
-        if (member.v === 'Q') return { type: 'bool', e: { k: 'bit', addr: t.v } };
-        if (member.v === 'ET') return { type: 'num', e: { k: 'et', addr: t.v } };
-        throw new StSyntaxError(`membro "${member.v}" desconhecido (use .Q ou .ET)`, member.line);
-      }
+      if (FUNCTIONS.has(t.v) && this.is('(')) return this.funcCall(t);
+      if (this.accept('.')) return this.member(t, this.next());
       if (this.check.isAnalog(t.v)) return { type: 'num', e: { k: 'ana', addr: t.v } };
       if (this.check.isWord(t.v)) return { type: 'num', e: { k: 'word', addr: t.v } };
       if (this.check.isAnalogOut(t.v)) return { type: 'num', e: { k: 'aq', addr: t.v } };
@@ -366,6 +556,21 @@ class Parser {
     }
     throw new StSyntaxError(`"${t.v}" inesperado em expressão`, t.line);
   }
+}
+
+function foldConst(e: NumExpr): number | undefined {
+  if (e.k === 'num') return e.v;
+  if (e.k === 'neg') {
+    const v = foldConst(e.e);
+    return v === undefined ? undefined : -v;
+  }
+  if (e.k === 'bin') {
+    const a = foldConst(e.a);
+    const b = foldConst(e.b);
+    if (a === undefined || b === undefined) return undefined;
+    return e.op === '+' ? a + b : e.op === '-' ? a - b : e.op === '*' ? a * b : b === 0 ? undefined : a / b;
+  }
+  return undefined;
 }
 
 export function compileSt(source: string, space: PlcAddressSpace): CompiledProgram {
@@ -379,7 +584,7 @@ export function compileSt(source: string, space: PlcAddressSpace): CompiledProgr
     throw e;
   }
   const issues = [...parser.issues];
-  checkTimerUniqueness(statements, issues, (addr) => ({ line: parser.timerLines.get(addr), message: '' }));
+  checkInstanceUniqueness(statements, issues, (addr) => ({ line: parser.timerLines.get(addr), message: '' }));
   if (issues.length) throw new PlcCompileError(issues);
   return { language: 'st', statements };
 }

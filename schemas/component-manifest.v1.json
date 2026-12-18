@@ -617,6 +617,16 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 65535
+                  },
+                  "counterValue": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
+                  },
+                  "pidFloat": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
                   }
                 }
               },
@@ -624,6 +634,16 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 256
+              },
+              "counters": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 256
+              },
+              "pidLoops": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
               },
               "scanTimeMs": {
                 "type": "integer",
