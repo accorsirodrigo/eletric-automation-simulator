@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado — Blocos Ladder: TP, contadores, bordas, matemática, SCALE e PID
+## Não publicado
+
+### Blocos Ladder: TP, contadores, bordas, matemática, SCALE e PID
 
 - **Temporizadores:** TP (pulso) além de TON/TOF; PT por constante ou word (`"presetMs": "MW3"`, `PT := MW3`); `T0.ET` legível em comparações, MOVE e blocos.
 - **Contadores** C0..C7 (`counters` no manifesto): CTU, CTD e CTUD com contagem por borda, R/LD, PV por constante ou MW, `C0.CV` legível; no ST `C0(CU := .., R := .., PV := ..)`, `.Q/.QU/.QD/.CV`.
@@ -10,6 +12,10 @@
 - **Editor Ladder** redesenhado: rede desenhada com trilho, contatos e bloco; toque abre o painel de propriedades (sem hover); paleta de blocos por grupo; erros na própria rede; monitoração ao vivo (contatos que conduzem, ET, CV, estado do PID). Monitor do CLP mostra contadores e malhas PID.
 - **Modbus:** CV dos contadores em IR 400.. (INT16) e SP/PV/saída dos PID em IR 500.. (float32).
 - CLP genérico 1.2.0; exemplo `clp-ladder-pid-nivel`; ADR 0006. *Converter Ladder → ST* cobre todos os blocos (agora em `@quadrolab/plc`).
+
+### Esquema elétrico
+
+- **Esquema elétrico:** os pontos de I/O dos módulos de expansão passam a mostrar o endereço do programa (numeração contínua: borne I0 do DI8 no slot 1 = **I4**), com o borne físico ao lado. Antes aparecia o endereço local do manifesto, que se confundia com as entradas da CPU.
 
 ## Não lançado — Exportar esquema elétrico (F5.3)
 
