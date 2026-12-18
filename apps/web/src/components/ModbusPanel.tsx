@@ -66,10 +66,11 @@ export function ModbusPanel(p: Props) {
               <li>No seu software: Modbus TCP em <code>127.0.0.1:5020</code>, Unit ID da tabela ao lado.</li>
             </ol>
             Para acessar de outra máquina: <code>npm run bridge -- --host 0.0.0.0</code> (o Windows vai pedir liberação no firewall).
-            {sandboxed && (
+            {sandboxed && s.state !== 'connected' && (
               <p className="warn-text">
-                Esta página está hospedada fora da sua máquina e o navegador bloqueia a conexão com o bridge local.
-                Para usar Modbus, rode a interface localmente: <code>npm run dev</code>.
+                Esta página está fora da sua máquina ({location.origin}). Por segurança o bridge só aceita a interface local; para liberar esta
+                página rode <code>npm run bridge -- --allow-origin {location.origin}</code> e, se o navegador pedir acesso à rede local, permita.
+                Onde a conexão é bloqueada pelo próprio ambiente (ex.: a prévia publicada no claude.ai), rode a interface localmente: <code>npm run dev</code>.
               </p>
             )}
           </div>

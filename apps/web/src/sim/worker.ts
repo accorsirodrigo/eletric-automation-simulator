@@ -15,6 +15,7 @@ import {
 } from '@quadrolab/modbus';
 import { registry } from '../catalog';
 import type { BridgeStatus, Frame, FromWorker, ToWorker } from './protocol';
+import { bridgeUnreachableMessage } from './bridge-hint';
 
 let sim: Simulation | undefined;
 let modbus: SimulationModbusModel | undefined;
@@ -133,7 +134,7 @@ function connectBridge(url: string) {
     ws = undefined;
     lastImage = '';
     if (bridgeUrl) {
-      setStatus({ state: 'error', clients: 0, message: 'Bridge não encontrado. Rode `npm run bridge` — tentando de novo…' });
+      setStatus({ state: 'error', clients: 0, message: `${bridgeUnreachableMessage()} Tentando de novo…` });
       retry = setTimeout(() => bridgeUrl && connectBridge(bridgeUrl), 2000);
     } else setStatus({ state: 'off', clients: 0 });
   };

@@ -15,7 +15,7 @@ import {
   type BridgeToBrowser,
   type ModbusDataModel,
 } from '../src';
-import { ModbusBridge, ModbusTcpServer } from '../src/node';
+import { ModbusBridge, ModbusTcpServer, normalizeOrigin } from '../src/node';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const registry = () => createRegistryFromDir(join(root, 'components'));
@@ -272,6 +272,29 @@ describe('bridge WebSocket ⇄ Modbus TCP', () => {
     const ws = new WebSocket(`ws://127.0.0.1:${addr.ws.port}`, { origin: 'https://site-qualquer.example' });
     const err = await new Promise<string>((r) => ws.once('error', (e) => r(String(e))));
     expect(err).toMatch(/401|403|Unexpected server response/);
+  });
+
+  it('aceita a origem liberada com --allow-origin (URL completa vira origem) e avisa a recusada', async () => {
+    const log: string[] = [];
+    const bridge = new ModbusBridge({ modbusPort: 0, wsPort: 0, allowedOrigins: ['https://usuario.github.io/eletric-automation-simulator/'], log: (l) => log.push(l) });
+    expect(bridge.allowedOrigins).toEqual(['https://usuario.github.io']);
+    const addr = await bridge.start();
+    cleanup.push(() => bridge.stop());
+    const ok = new WebSocket(`ws://127.0.0.1:${addr.ws.port}`, { origin: 'https://usuario.github.io' });
+    await new Promise<void>((r, j) => {
+      ok.once('open', () => r());
+      ok.once('error', j);
+    });
+    ok.close();
+    const bad = new WebSocket(`ws://127.0.0.1:${addr.ws.port}`, { origin: 'https://outro.github.io' });
+    await new Promise((r) => bad.once('error', r));
+    expect(log.some((l) => l.includes('recusada da origem https://outro.github.io') && l.includes('--allow-origin https://outro.github.io'))).toBe(true);
+  });
+
+  it('recusa --allow-origin inválido', () => {
+    expect(normalizeOrigin(' http://localhost:4173/ ')).toBe('http://localhost:4173');
+    expect(() => new ModbusBridge({ allowedOrigins: ['github.io'] })).toThrow(/origem inválida/);
+    expect(() => new ModbusBridge({ allowedOrigins: ['file:///tmp/x'] })).toThrow(/origem inválida/);
   });
 });
 
