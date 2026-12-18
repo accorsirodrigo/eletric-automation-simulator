@@ -17,8 +17,10 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
 | Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
+| Temporização | Relés temporizadores 24 Vcc com retardo na energização (TON) e na desenergização (TOF), com ajuste de tempo e contagem na face; relé térmico que desarma sozinho após o tempo de sobrecarga, com rearme manual (exemplo `partida-temporizada-termico`). Tudo em tempo virtual, que segue a velocidade da simulação |
 | Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Regras na engine: sobretensão em entrada (`inputVoltage`), LED/opto com polaridade (`polarized`) e orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`, exemplo `orcamento-corrente`). Ver [regras elétricas](docs/COMPONENT-SDK.md#regras-elétricas-f70). Arduino está no roadmap (F7.1) |
 | Projetos e offline | Vários projetos salvos no navegador (IndexedDB): abrir, renomear, duplicar, excluir (botão **Projetos**). Funciona **offline** depois da primeira visita e pode ser **instalado como app** (PWA) || SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
+| SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 
 ## Começando
 

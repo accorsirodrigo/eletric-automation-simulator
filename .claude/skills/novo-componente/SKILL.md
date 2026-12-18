@@ -1,6 +1,6 @@
 ---
 name: novo-componente
-description: Cria um componente físico novo do QuadroLab (sinaleiro, botão, chave, contator, relé, disjuntor, borne, sensor de contato, fonte, carga) como manifest.json + docs.md em components/, entrevistando o usuário sobre descrição, aplicação, alimentação, bornes e acionamento. Use quando pedirem para criar, adicionar ou modelar um componente/peça/dispositivo novo para a bancada. Não cria CLP, relé programável, Arduino, temporizador nem nada que exija código novo na engine.
+description: Cria um componente físico novo do QuadroLab (sinaleiro, botão, chave, contator, relé, relé temporizador TON/TOF, disjuntor, relé térmico, borne, sensor de contato, fonte, carga) como manifest.json + docs.md em components/, entrevistando o usuário sobre descrição, aplicação, alimentação, bornes e acionamento. Use quando pedirem para criar, adicionar ou modelar um componente/peça/dispositivo novo para a bancada. Não cria CLP, relé programável, Arduino nem nada que exija código novo na engine.
 ---
 
 # Criar um componente físico novo (só manifesto)
@@ -16,6 +16,7 @@ Antes de começar, leia `AGENTS.md` e `docs/COMPONENT-SDK.md`. As receitas pront
 - **Comando:** botões NA/NF, cogumelo de emergência, chaves liga/desliga, seletoras de N posições, fins de curso, pedais. Usam estado `momentary`/`toggle`/`selector` + `contact`.
 - **Contatores e relés:** relés e contatores com qualquer combinação de contatos NA/NF. Usam `load` na bobina e `contact` controlado pelo estado da bobina.
 - **Proteção com acionamento manual:** disjuntores, seccionadoras, relé térmico com TRIP manual. Usam `toggle` + `contact`.
+- **Tempo:** relé temporizador com retardo na energização (TON) ou na desenergização (TOF), temporizador de pulso, relé térmico que desarma sozinho depois de um tempo de sobrecarga (rearme manual). Usam `timer` (ver a receita e `docs/COMPONENT-SDK.md`).
 - **Distribuição:** bornes, barramentos, pontes. Usam `bridge`.
 - **Fontes:** CC de qualquer tensão, ou CA monofásica com L/N. Usam `power-source`, com `kind` `dc` ou `ac`. Fonte trifásica usa `three-phase-source`.
 - **Motores trifásicos:** usam `three-phase-load`, com sentido de giro.
@@ -24,7 +25,7 @@ Antes de começar, leia `AGENTS.md` e `docs/COMPONENT-SDK.md`. As receitas pront
 
 **Não dá. Recuse com educação e explique o motivo:**
 - **CLP, relé programável (LOGO!, Zelio…), Arduino, ESP32, módulos de CLP:** exigem programa e runtime. O CLP genérico já existe e é especial; esta skill não usa `plc-runtime` nem `plc-expansion`.
-- **Qualquer coisa com tempo:** relé temporizador (retardo na energização ou desenergização, cíclico, estrela-triângulo), térmico que desarma sozinho por sobrecarga, pisca-pisca. Não existe behavior de tempo fora do CLP. Sugira fazer a temporização no CLP do quadro, ou registrar o pedido no `docs/ROADMAP.md`.
+- **Tempo que o `timer` não cobre:** temporizador cíclico (pisca-pisca), estrela-triângulo num componente só, multifunção com seleção de modo, curva de disparo por corrente. Sugira um TON/TOF simples, a temporização no CLP do quadro, ou registrar o pedido no `docs/ROADMAP.md`.
 - **Lógica, medição ou proteção automática:** contadores, inversores, soft-starters, relé de falta de fase, monitor de tensão, multimedidor de energia, DPS/DR que atuam sozinhos.
 - **Cargas entre duas fases da fonte trifásica** (bobina 380 Vac entre L1 e L2): `load` só fecha com + e − de uma mesma fonte. Ofereça a alternativa: uma **fonte monofásica** (`power-source` `kind: "ac"`, bornes L/N) e a carga em 220 Vac.
 - **Grandezas elétricas** (corrente, potência, impedância): a simulação é lógica.

@@ -1,6 +1,6 @@
 # SDK de componentes (manifesto v1)
 
-> **Com um agente (Claude Code):** a skill [`novo-componente`](../.claude/skills/novo-componente/SKILL.md) entrevista você (descrição, aplicação, tensão, bornes, acionamento), cria o `manifest.json` + `docs.md` só com behaviors existentes e testa com um mini-quadro. Ela recusa o que exige código novo (CLP, relé programável, Arduino, temporizadores).
+> **Com um agente (Claude Code):** a skill [`novo-componente`](../.claude/skills/novo-componente/SKILL.md) entrevista você (descrição, aplicação, tensão, bornes, acionamento), cria o `manifest.json` + `docs.md` só com behaviors existentes e testa com um mini-quadro. Ela recusa o que exige código novo (CLP, relé programável, Arduino); temporizadores entram pelo behavior `timer`.
 
 Um componente é uma pasta:
 
@@ -44,6 +44,24 @@ Um projeto pode definir o valor inicial de estados controláveis por instância:
 | `plc-runtime` | `supply`, `poweredState`, `runState`, `digitalInputs[]`, `digitalOutputs[]`, `analogInputs[]`, `analogOutputs[]?`, `expansion?`, `inputVoltage?`, `outputMaxCurrentMa?`, `memoryBits`, `memoryWords?`, `timers`, `counters?`, `pidLoops?`, `scanTimeMs`, `languages`, `modbus?` | controlador programável (ver [PLC.md](PLC.md)); o programa fica na instância do projeto |
 | `plc-expansion` | `poweredState`, `outputSupply?`, `analogCommon?`, `inputVoltage?`, `outputMaxCurrentMa?`, `digitalInputs[]?`, `digitalOutputs[]?`, `analogInputs[]?`, `analogOutputs[]?` | módulo de expansão; endereços locais no manifesto, globais na CPU onde a instância está acoplada (`expansionOf`, `slot`) |
 | `analog-meter` | `signal`, `terminals` [SIG, COM], `state` (number calculado), `min`, `max`, `unit` | lê o sinal de uma saída analógica ou simulador; NaN sem sinal válido |
+| `timer` | `mode` (`on-delay`/`off-delay`/`pulse`), `inputs[]`, `output`, `presetMs` **ou** `presetState` + `presetUnit?` (`ms`/`s`/`min`, padrão `s`), `elapsed?`, `latch?` | temporizador em tempo virtual: escreve `output` a partir do E dos estados de `inputs` (ver abaixo) |
+
+### Temporizador (`timer`)
+
+O tempo é o **tempo virtual** da engine (`sim.advance(ms)`), o mesmo do CLP: nada de relógio real, então a mesma sequência de entradas gera os mesmos eventos, e vários `advance` pequenos dão o mesmo resultado que um grande.
+
+| `mode` | Condição sobe | Condição cai |
+|---|---|---|
+| `on-delay` (TON) | conta; `output` liga ao completar o preset | `output` desliga e a contagem zera na hora |
+| `off-delay` (TOF) | `output` liga na hora; contagem zerada | conta; `output` desliga ao completar o preset |
+| `pulse` (TP) | na borda de subida, `output` liga pelo preset (não redisparável) | não corta o pulso; zera depois que ele termina |
+
+- **Condição:** E (AND) dos estados boolean de `inputs` (normalmente o `energized` da bobina, mas pode ser um `toggle`).
+- **Tempo:** `presetMs` fixo, ou `presetState` (estado number com `slider`/`selector`) para ajuste por instância; mudar o ajuste durante a contagem vale na hora. Preset 0 ou negativo = imediato.
+- **`elapsed`:** estado number calculado com o tempo decorrido em ms (limitado ao preset). A UI desenha a contagem na face do componente e o Modbus pode lê-lo por binding.
+- **`latch`** (só `on-delay`): ao completar, liga `output` e não desliga mais; o estado precisa ter `control` `toggle`, que serve de TRIP manual e de rearme. Rearmar com a condição ainda presente reinicia a contagem. É o modelo do relé térmico.
+- **`setState` sem `advance`:** o tempo não anda. Mudanças imediatas (TON caindo, TOF ligando, TP disparando) aparecem na hora; vencimentos só em `advance`.
+- **Solver:** o temporizador é avaliado como uma carga, a cada iteração; a saída só muda por causa da condição ou por vencimento, então ele não cria oscilação sozinho. Em `advance`, cada vencimento é um evento no instante exato, tratado antes da varredura de CLP do mesmo instante.
 
 Curto-circuito: potenciais de **classes diferentes** na mesma rede (+24 V com 0 V, L1 com L2, 24 Vcc com fase). Fontes iguais em paralelo (dois 0 V ligados) não são curto.
 
@@ -53,7 +71,8 @@ Curto-circuito: potenciais de **classes diferentes** na mesma rede (+24 V com 0 
 | Emergência | estado `toggle` `latched` + `contact` NF |
 | Seletora I-0-II | estado `selector` `position` + 2 `contact` com `activeWhen` 1 e 2 |
 | Disjuntor nP | estado `toggle` `on` (default true) + n `contact` NA |
-| Relé térmico | estado `toggle` `tripped` + polos NF + 95-96 NF + 97-98 NA |
+| Relé térmico | estado `toggle` `tripped` + polos NF + 95-96 NF + 97-98 NA; disparo por tempo: `toggle` `overload` + `timer` `on-delay` com `latch` escrevendo `tripped` |
+| Relé temporizador TON / TOF | `load` A1-A2 (`energized`) + `timer` (`on-delay`/`off-delay`, ajuste `delay` em slider) + contatos 15-18 NA e 15-16 NF controlados por `output` |
 | Relé / contator | `load` A1-A2 + contatos NA/NF controlados por `energized` |
 | Motor 3~ | `three-phase-load` com `running` e `reverse` |
 | Borne / distribuidor | `bridge` |
@@ -92,8 +111,9 @@ Valores de referência nos manifestos do repositório (aproximados, didáticos):
 
 - terminais/estados referenciados existem; `momentary`/`toggle` são boolean, `selector`/`slider` são number;
 - `contact` em estado number exige `activeWhen` válido (uma das `options`);
-- estado escrito por `load`/`three-phase-load` não pode ter `control` e só uma carga escreve cada estado;
+- estado escrito por `load`/`three-phase-load`/`timer` não pode ter `control` (exceto `timer` com `latch`, que exige `toggle`) e só um behavior escreve cada estado;
 - `inputVoltage` exige entradas digitais e `outputMaxCurrentMa` exige saídas digitais no mesmo behavior; `currentMa`, `maxCurrentMa` e `inputVoltage` são > 0;
+- `timer`: `inputs` boolean existentes e diferentes de `output`; exatamente um entre `presetMs` e `presetState` (number); `elapsed` number calculado; `latch` só com `on-delay`;
 - mesma `version` com conteúdo diferente é recusada pelo registry.
 
 ## Carregar em runtime

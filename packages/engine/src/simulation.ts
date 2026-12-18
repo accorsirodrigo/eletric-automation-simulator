@@ -8,6 +8,7 @@ import {
   type PlcRuntimeBehavior,
   type Project,
   type StateDef,
+  type TimerBehavior,
 } from '@quadrolab/core';
 import { PlcRuntime, addressSpaceOf, compileProgram, type PlcMemorySnapshot } from '@quadrolab/plc';
 import { UnionFind } from './union-find';
@@ -108,6 +109,24 @@ const CURRENT_VALID_MAX = 21;
 
 const term = (component: string, terminal: string) => `${component}.${terminal}`;
 
+/** Estado interno de um behavior timer (fora do snapshot; reiniciado com a simulação). */
+interface TimerRecord {
+  component: string;
+  behavior: TimerBehavior;
+  /** Início da contagem em tempo virtual (TON: condição subiu; TOF: condição caiu; TP: pulso). */
+  startAt: number | null;
+  /** TOF: saída ligada. */
+  on: boolean;
+  /** TP: condição na última avaliação (detecção de borda). */
+  prevInput: boolean;
+  /** TON com latch: já disparou (aguarda rearme). */
+  fired: boolean;
+  /** Próximo instante em que a saída muda sozinha (null = nada pendente). */
+  deadline: number | null;
+}
+
+const UNIT_MS = { ms: 1, s: 1000, min: 60000 } as const;
+
 /**
  * Simulação elétrica LÓGICA (não calcula corrente/impedância).
  * Modelo: bornes viram nós; fios, pontes e contatos fechados unem nós em redes (union-find).
@@ -126,6 +145,7 @@ export class Simulation {
   private readonly moduleOf: Map<string, string>;
   private nets?: NetView;
   private now = 0;
+  private readonly timers: TimerRecord[] = [];
 
   constructor(
     private readonly registry: ComponentRegistry,
@@ -143,6 +163,9 @@ export class Simulation {
       const states = new Map<string, StateValue>((m.states ?? []).map((s) => [s.id, s.default]));
       for (const [sid, v] of Object.entries(c.states ?? {})) states.set(sid, v);
       this.states.set(c.id, states);
+      for (const b of m.behaviors) {
+        if (b.type === 'timer') this.timers.push({ component: c.id, behavior: b, startAt: null, on: false, prevInput: false, fired: false, deadline: null });
+      }
       const system = plcSystems.systems.get(c.id);
       if (system) {
         const plc = system.behavior;
@@ -175,12 +198,17 @@ export class Simulation {
     if (!(ms >= 0)) throw new Error('advance(ms) exige ms >= 0');
     const target = this.now + ms;
     for (;;) {
-      const due = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
-      const nextAt = Math.min(...due.map((p) => p.nextScanAt));
-      if (!due.length || nextAt > target) break;
+      const timerAt = this.nextTimerDeadline();
+      const active = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
+      const plcAt = active.length ? Math.min(...active.map((p) => p.nextScanAt)) : Infinity;
+      const nextAt = Math.min(timerAt, plcAt);
+      if (nextAt > target) break;
       this.now = nextAt;
+      // temporizadores vencem antes da varredura do mesmo instante (ordem fixa = determinismo)
+      if (timerAt === nextAt) this.solve();
+      if (plcAt !== nextAt) continue;
       let changed = false;
-      for (const p of due.filter((x) => x.nextScanAt === nextAt)) {
+      for (const p of active.filter((x) => x.nextScanAt === nextAt && this.plcActive(x.component))) {
         const { inputs, analog } = this.readPlcInputs(p);
         const out = p.runtime.scan(p.behavior.scanTimeMs, inputs, analog);
         if (Object.keys(out).some((q) => out[q] !== p.outputs[q])) changed = true;
@@ -192,10 +220,72 @@ export class Simulation {
       }
       if (changed) this.solve();
     }
+    const counting = this.timers.some((t) => t.deadline !== null);
     this.now = target;
+    // atualiza o tempo decorrido exibido (nenhuma saída muda: os vencimentos já foram tratados)
+    if (counting) this.solve();
     // CLPs parados/desligados não acumulam atraso de varredura
     for (const p of this.plcs.values()) if (!this.plcActive(p.component)) p.nextScanAt = this.now + p.behavior.scanTimeMs;
     return this.last;
+  }
+
+  /** Menor vencimento pendente de temporizador (Infinity = nenhum). */
+  private nextTimerDeadline(): number {
+    let at = Infinity;
+    for (const t of this.timers) if (t.deadline !== null && t.deadline > this.now && t.deadline < at) at = t.deadline;
+    return at;
+  }
+
+  /**
+   * Avalia um temporizador no instante atual: atualiza o registro interno e devolve a saída
+   * e o tempo decorrido. A saída só muda pela condição (na hora) ou por vencimento (em advance).
+   */
+  private evalTimer(t: TimerRecord): { output: boolean | undefined; elapsed: number } {
+    const b = t.behavior;
+    const input = b.inputs.every((id) => this.getState(t.component, id) === true);
+    const rawPreset = b.presetState !== undefined ? Number(this.getState(t.component, b.presetState)) * UNIT_MS[b.presetUnit ?? 's'] : b.presetMs!;
+    const preset = Number.isFinite(rawPreset) && rawPreset > 0 ? rawPreset : 0;
+    const now = this.now;
+    let output: boolean | undefined;
+    if (b.mode === 'on-delay') {
+      if (!input) {
+        t.startAt = null;
+        t.fired = false;
+      } else {
+        // latch rearmado pelo usuário com a condição ainda presente: conta de novo
+        if (b.latch && t.fired && this.getState(t.component, b.output) !== true) {
+          t.fired = false;
+          t.startAt = null;
+        }
+        if (t.startAt === null && !t.fired) t.startAt = now;
+      }
+      const done = t.startAt !== null && now >= t.startAt + preset;
+      if (b.latch) {
+        if (done && !t.fired) {
+          t.fired = true;
+          output = true; // só liga; o rearme é manual
+        }
+      } else output = done;
+      t.deadline = t.startAt !== null && !done ? t.startAt + preset : null;
+    } else if (b.mode === 'off-delay') {
+      if (input) {
+        t.startAt = null;
+        t.on = true;
+      } else if (t.on) {
+        if (t.startAt === null) t.startAt = now;
+        if (now >= t.startAt + preset) t.on = false;
+      }
+      output = t.on;
+      t.deadline = t.on && t.startAt !== null ? t.startAt + preset : null;
+    } else {
+      if (input && !t.prevInput && t.startAt === null) t.startAt = now;
+      t.prevInput = input;
+      if (t.startAt !== null && now >= t.startAt + preset && !input) t.startAt = null;
+      output = t.startAt !== null && now < t.startAt + preset;
+      t.deadline = output ? t.startAt! + preset : null;
+    }
+    const elapsed = t.startAt === null ? (b.latch && t.fired ? preset : 0) : Math.min(preset, Math.round(now - t.startAt));
+    return { output, elapsed };
   }
 
   /** Troca o programa de um CLP (compila; lança PlcCompileError se inválido). */
@@ -481,6 +571,11 @@ export class Simulation {
             const cpu = this.moduleOf.get(cid);
             const p = cpu ? this.plcs.get(cpu) : undefined;
             propose(cid, b.poweredState, !!p && this.getState(cpu!, p.behavior.poweredState) === true);
+          } else if (b.type === 'timer') {
+            const t = this.timers.find((x) => x.component === cid && x.behavior === b)!;
+            const r = this.evalTimer(t);
+            if (r.output !== undefined) propose(cid, b.output, r.output);
+            if (b.elapsed) propose(cid, b.elapsed, r.elapsed);
           } else if (b.type === 'analog-meter') {
             const v = this.analogAt(this.nets, term(cid, b.terminals[0]), uf.find(term(cid, b.terminals[1])), b.signal);
             propose(cid, b.state, v === null ? Number.NaN : Math.round(v * 1000) / 1000);

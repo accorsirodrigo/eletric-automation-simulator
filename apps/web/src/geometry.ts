@@ -36,7 +36,13 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   const hasSelector = (m.states ?? []).some((s) => s.control?.kind === 'selector');
 
   const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0);
-  const h = isPlc ? 172 : hasSlider ? 128 : 118;
+  // altura que os controles e as contagens de temporizador pedem (mesmas medidas do CSS da face)
+  const rows = [
+    ...(m.states ?? []).map((s) => (s.control ? (s.control.kind === 'slider' ? 44 : 28) : 0)).filter(Boolean),
+    ...m.behaviors.filter((b) => b.type === 'timer' && b.elapsed).map(() => 26),
+  ];
+  const need = rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * 5;
+  const h = isPlc ? 172 : Math.max(hasSlider ? 128 : 118, 50 + need + 34);
 
   const row = (list: TerminalDef[], side: 'top' | 'bottom'): TerminalPoint[] => {
     const span = (list.length - 1) * TERMINAL_SPACING;

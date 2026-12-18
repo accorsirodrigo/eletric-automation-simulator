@@ -77,7 +77,7 @@ Use uma categoria existente (é o agrupamento do menu da bancada) e o prefixo IE
 - **Chave liga/desliga:** estado `{ "id": "on", ..., "control": { "kind": "toggle" } }` + `contact` NA. `schematic.actuator: "switch"`.
 - **Emergência:** estado `latched` (`toggle`, default `false`, label "Travado") + `contact` NF `11`/`12`. `schematic.actuator: "estop"`, corpo amarelo `#f6c343`, 40×40 mm.
 - **Disjuntor de N polos:** estado `on` (`toggle`, **default `true`**, label "Ligado") + N `contact` NA (`1`/`2`, `3`/`4`, …). `schematic.actuator: "breaker"`.
-- **Relé térmico com TRIP manual:** estado `tripped` (`toggle`). Os polos e o 95-96 são NF; o 97-98 é NA. `schematic.actuator: "thermal"`. Não desarma sozinho por sobrecarga, porque isso exigiria tempo e corrente.
+- **Relé térmico com TRIP manual:** estado `tripped` (`toggle`). Os polos e o 95-96 são NF; o 97-98 é NA. `schematic.actuator: "thermal"`. Para desarmar sozinho por tempo, veja a receita de relé temporizador (`timer` com `latch`).
 
 ## Seletora de N posições
 
@@ -111,6 +111,31 @@ Use uma categoria existente (é o agrupamento do menu da bancada) e o prefixo IE
 - **Relé com contato reversível (comum 11, NA 14, NF 12):** dois `contact` com o mesmo borne comum, `11`–`14` NA e `11`–`12` NF.
 - **Bobina 220 Vac:** `ratedVoltage: 220`, com fonte monofásica.
 - O estado `energized` é calculado: **sem** `control`.
+
+## Relé temporizador TON / TOF *(testada)*
+
+Igual a `timer-relay-24vdc-on-delay`: a bobina escreve `energized`, o `timer` escreve `output` e os contatos seguem `output`.
+
+```json
+"states": [
+  { "id": "energized", "type": "boolean", "default": false, "label": "Bobina energizada" },
+  { "id": "output", "type": "boolean", "default": false, "label": "Contato comutado" },
+  { "id": "delay", "type": "number", "default": 5, "label": "Tempo", "control": { "kind": "slider", "min": 0.5, "max": 60, "step": 0.5, "unit": "s" } },
+  { "id": "elapsed", "type": "number", "default": 0, "label": "Tempo decorrido (ms)" }
+],
+"behaviors": [
+  { "type": "load", "terminals": ["A1", "A2"], "state": "energized", "ratedVoltage": 24 },
+  { "type": "timer", "mode": "on-delay", "inputs": ["energized"], "output": "output", "presetState": "delay", "presetUnit": "s", "elapsed": "elapsed" },
+  { "type": "contact", "terminals": ["15", "18"], "normallyClosed": false, "controlledBy": "output" },
+  { "type": "contact", "terminals": ["15", "16"], "normallyClosed": true, "controlledBy": "output" }
+]
+```
+
+- **TOF:** `"mode": "off-delay"`. **Pulso:** `"mode": "pulse"`.
+- **Tempo fixo:** troque `presetState`/`presetUnit` por `"presetMs": 3000` e tire o estado `delay`.
+- **Disparo por tempo com rearme manual** (relé térmico, `thermal-overload-relay`): `"latch": true` com `mode` `on-delay` e `output` num estado `toggle` (TRIP/rearme); a condição é um `toggle` "Sobrecarga simulada".
+- `output` e `elapsed` são calculados: **sem** `control` (exceto o `output` com `latch`).
+- No teste rápido, use passos `"advance": ms` para andar o tempo.
 
 ## Sensor digital PNP (3 fios) *(testada)*
 
@@ -179,7 +204,7 @@ Igual a `analog-source-4-20ma`: `analog-source` com `terminals` [SIG, COM] e est
 
 ## Cenários de teste
 
-Formato do `scripts/teste-rapido.ts`: `components`, `wires` (`"COMPONENTE.borne"`) e `steps` com `set`/`expect` (`"COMPONENTE.estado"`), `faults` (quantidade esperada) e `expectFault` (tipo ou trecho do texto da falha: `voltage-mismatch`, `short-circuit`, `oscillation`).
+Formato do `scripts/teste-rapido.ts`: `components`, `wires` (`"COMPONENTE.borne"`) e `steps` com `set`/`expect` (`"COMPONENTE.estado"`), `advance` (ms de tempo virtual, aplicado depois do `set`), `faults` (quantidade esperada) e `expectFault` (tipo ou trecho do texto da falha: `voltage-mismatch`, `short-circuit`, `oscillation`).
 
 Sinaleiro novo (azul 24 Vcc): acende na fonte certa e dá falha na de 220 Vac.
 
@@ -197,6 +222,16 @@ Botão comandando um relé que acende um sinaleiro pelo contato NA:
   "wires": [ ["PS1.L+","S1.13"], ["S1.14","K1.A1"], ["K1.A2","PS1.M"], ["PS1.L+","K1.13"], ["K1.14","H1.X1"], ["H1.X2","PS1.M"] ],
   "steps": [ {"expect": {"K1.energized": false, "H1.lit": false}, "faults": 0},
              {"set": {"S1.pressed": true}, "expect": {"K1.energized": true, "H1.lit": true}, "faults": 0} ] }
+```
+
+Relé temporizador TON de 2 s acionado por chave:
+
+```json
+{ "components": [ {"id":"PS1","type":"power-supply-24vdc"}, {"id":"S1","type":"toggle-switch-no"},
+                  {"id":"KT1","type":"timer-relay-24vdc-on-delay","states":{"delay":2}}, {"id":"H1","type":"pilot-lamp-24vdc-green"} ],
+  "wires": [ ["PS1.L+","S1.13"], ["S1.14","KT1.A1"], ["KT1.A2","PS1.M"], ["PS1.L+","KT1.15"], ["KT1.18","H1.X1"], ["H1.X2","PS1.M"] ],
+  "steps": [ {"set": {"S1.on": true}, "advance": 1999, "expect": {"H1.lit": false}},
+             {"advance": 1, "expect": {"H1.lit": true}, "faults": 0} ] }
 ```
 
 Tensão errada (carga 24 V numa fonte 220 Vac): a carga não liga e a falha aparece.

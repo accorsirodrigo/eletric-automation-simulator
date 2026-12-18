@@ -7,7 +7,7 @@
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
 | F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0007](adr/0007-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online por contato | 🟡 |
-| F3 | Tempo virtual (scheduler): TON/TOF, relé temporizador, disparo térmico por tempo | ⏳ |
+| F3 | Tempo virtual (scheduler): behavior `timer` (TON/TOF/TP), relés temporizadores TON e TOF, relé térmico com disparo por tempo e rearme manual — ver [ADR 0007](adr/0007-temporizadores-declarativos.md). Pendentes: modo cíclico (pisca-pisca), estrela-triângulo num componente só, curva de disparo por classe | ✅ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |
 | F5.5 | **Blocos Ladder/ST**: TP, CTU/CTD/CTUD, bordas P/N (R_TRIG/F_TRIG), ADD/SUB/MUL/DIV/LIMIT/SCALE, PID; editor Ladder por toque com paleta e monitoração online — ver [PLC.md](PLC.md#blocos) | ✅ |
