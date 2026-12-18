@@ -2,6 +2,12 @@
 
 ## Não publicado
 
+### Skill para criar componentes
+
+- `.claude/skills/novo-componente`: skill do Claude Code que entrevista o usuário (descrição, aplicação e tensão primeiro; depois bornes, acionamento e indicação) e cria `manifest.json` + `docs.md` de componentes físicos só com behaviors existentes. Recusa CLP, relé programável, Arduino, temporizadores e o que exigir código novo.
+- `receitas.md` com composições testadas: sinaleiro CC/CA, botões, chaves, seletora, relé/contator, sensor PNP, fim de curso, fontes CC e monofásica, borne, motor e transmissor.
+- `scripts/teste-rapido.ts`: monta um mini-quadro a partir de um cenário JSON e confere estados e falhas.
+
 ### Menu de componentes recolhível
 
 - **Seções:** cada seção recolhe ou expande ao clicar no título, que mostra a quantidade de itens. Há também o atalho "Recolher todas / Expandir todas". Durante uma busca, as seções com resultado ficam abertas.
