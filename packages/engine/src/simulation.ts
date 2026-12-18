@@ -15,7 +15,7 @@ import { UnionFind } from './union-find';
 export type StateValue = boolean | number;
 
 export interface Fault {
-  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch';
+  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch' | 'input-overvoltage' | 'reverse-polarity' | 'overload';
   message: string;
   components: string[];
 }
@@ -57,7 +57,21 @@ interface SourceInfo {
   component: string;
   kind: 'dc' | 'three-phase';
   voltage: number;
+  /** Capacidade declarada (power-source.maxCurrentMa). */
+  maxCurrentMa?: number;
   labels: PotentialLabel[];
+}
+
+/** Carga energizada que declara consumo (orçamento de corrente). */
+interface Draw {
+  component: string;
+  /** Identifica a carga (componente:estado; o estado é escrito por uma só carga). */
+  load: string;
+  /** Fonte que a energiza. */
+  source: string;
+  /** Nó do borne da carga que está no + dessa fonte. */
+  plusNode: string;
+  currentMa: number;
 }
 
 interface PlcController {
@@ -239,21 +253,38 @@ export class Simulation {
 
   private readPlcInputs(p: PlcController): { inputs: Record<string, boolean>; analog: Record<string, number | null> } {
     const nets = this.nets!;
-    const netOf = (t: string) => nets.uf.find(term(p.component, t));
-    const mNet = netOf(p.behavior.supply.negative);
-    // fontes CC cujo 0 V é a referência (M) do CLP
-    const refSources = nets.sources.filter((s) => s.kind === 'dc' && nets.labelsByNet.get(mNet)?.has(`${s.key}-`)).map((s) => s.key);
+    const mNet = nets.uf.find(term(p.component, p.behavior.supply.negative));
     const inputs: Record<string, boolean> = {};
-    for (const di of p.system.digitalInputs) {
-      const labels = nets.labelsByNet.get(nets.uf.find(term(di.component, di.terminal)));
-      inputs[di.address] = !!labels && refSources.some((k) => labels.has(`${k}+`));
-    }
+    for (const r of this.digitalInputLevels(p, nets)) inputs[r.address] = r.value;
     const analog: Record<string, number | null> = {};
     for (const ai of p.system.analogInputs) {
       const v = this.analogAt(nets, term(ai.component, ai.terminal), mNet, ai.signal);
       analog[ai.address] = v === null ? null : Math.max(ai.min, Math.min(ai.max, v));
     }
     return { inputs, analog };
+  }
+
+  /**
+   * Nível de cada entrada digital: 1 com o + de uma fonte CC cujo 0 V é a referência (M) do CLP.
+   * Com `inputVoltage` declarado, o + de uma fonte de tensão maior é sobretensão: a entrada lê 0
+   * e `over` traz a fonte responsável (vira a falha input-overvoltage).
+   */
+  private digitalInputLevels(p: PlcController, nets: NetView): { address: string; component: string; terminal: string; nominal?: number; value: boolean; over: SourceInfo[] }[] {
+    const mNet = nets.uf.find(term(p.component, p.behavior.supply.negative));
+    const refSources = nets.sources.filter((s) => s.kind === 'dc' && nets.labelsByNet.get(mNet)?.has(`${s.key}-`));
+    return p.system.digitalInputs.map((di) => {
+      const labels = nets.labelsByNet.get(nets.uf.find(term(di.component, di.terminal)));
+      const present = labels ? refSources.filter((s) => labels.has(`${s.key}+`)) : [];
+      const over = di.inputVoltage === undefined ? [] : present.filter((s) => s.voltage > di.inputVoltage!);
+      return {
+        address: di.address,
+        component: di.component,
+        terminal: di.terminal,
+        ...(di.inputVoltage === undefined ? {} : { nominal: di.inputVoltage }),
+        value: present.length > 0 && over.length === 0,
+        over,
+      };
+    });
   }
 
   /**
@@ -376,6 +407,7 @@ export class Simulation {
         if (!Object.is(this.getState(cid, state), value)) updates.push([cid, state, value]);
       };
 
+      const draws: Draw[] = [];
       for (const [cid, m] of this.manifests) {
         for (const b of m.behaviors) {
           if (b.type === 'load') {
@@ -386,8 +418,9 @@ export class Simulation {
               if (s.kind !== 'dc' || shorted.has(s.key)) continue;
               const plus = `${s.key}+`;
               const minus = `${s.key}-`;
-              const closes = (pa.has(plus) && pb.has(minus)) || (pb.has(plus) && pa.has(minus));
-              if (!closes) continue;
+              const direct = pa.has(plus) && pb.has(minus);
+              const reversed = pb.has(plus) && pa.has(minus);
+              if (!direct && !reversed) continue;
               if (b.ratedVoltage !== undefined && b.ratedVoltage !== s.voltage) {
                 faults.push({
                   kind: 'voltage-mismatch',
@@ -396,7 +429,18 @@ export class Simulation {
                 });
                 continue;
               }
+              if (b.polarized && !direct) {
+                faults.push({
+                  kind: 'reverse-polarity',
+                  message: `${cid}: polaridade invertida — + de ${s.component} em ${b.terminals[1]} e − em ${b.terminals[0]}; não conduz (o + vai em ${b.terminals[0]})`,
+                  components: [cid, s.component],
+                });
+                continue;
+              }
               energized = true;
+              if (b.currentMa !== undefined) {
+                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), currentMa: b.currentMa });
+              }
             }
             propose(cid, b.state, energized);
           } else if (b.type === 'three-phase-load') {
@@ -444,6 +488,22 @@ export class Simulation {
         }
       }
 
+      // entradas digitais com tensão nominal declarada: sobretensão
+      for (const p of this.plcs.values()) {
+        for (const r of this.digitalInputLevels(p, this.nets)) {
+          for (const s of r.over) {
+            const where = r.component === p.component ? `${p.component}` : `${r.component} (módulo de ${p.component})`;
+            faults.push({
+              kind: 'input-overvoltage',
+              message: `${where}: entrada ${r.address} (${r.terminal}) de ${r.nominal} V recebendo ${s.voltage} V de ${s.component} — sobretensão; a entrada lê 0`,
+              components: [...new Set([r.component, p.component, s.component])],
+            });
+          }
+        }
+      }
+
+      faults.push(...this.overloadFaults(sources, draws));
+
       // potenciais por borne para a UI
       this.potentials = new Map();
       for (const [cid, m] of this.manifests) {
@@ -484,7 +544,54 @@ export class Simulation {
     return this.last;
   }
 
-  private buildNets(): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
+  /**
+   * Orçamento de corrente declarativo (a corrente real não é calculada):
+   * - fonte: soma de `currentMa` das cargas que ela energiza (+ e − dela na carga);
+   * - saída digital ligada de CLP/módulo: soma das cargas energizadas cujo borne + está na rede
+   *   da saída, montada sem as ligações internas das saídas (o que vem do L+ direto não conta).
+   * Passou do limite → falha `overload`. Só aviso: nenhum estado muda.
+   */
+  private overloadFaults(sources: SourceInfo[], draws: Draw[]): Fault[] {
+    const faults: Fault[] = [];
+    if (!draws.length) return faults;
+    const report = (owner: string, what: string, limit: number, list: Draw[], extra: string[]) => {
+      const total = list.reduce((a, d) => a + d.currentMa, 0);
+      if (!(total > limit)) return;
+      // mensagem curta: até 6 cargas nomeadas (a lista completa vai em components)
+      const named = list.slice(0, 6).map((d) => `${d.component} ${fmtMa(d.currentMa)}`);
+      const parts = list.length > 6 ? `${named.join(', ')} e mais ${list.length - 6}` : named.join(', ');
+      faults.push({
+        kind: 'overload',
+        message: `${owner}: sobrecarga em ${what} — ${fmtMa(total)} declarados (${parts}), limite ${fmtMa(limit)}`,
+        components: [...new Set([...extra, ...list.map((d) => d.component)])],
+      });
+    };
+    for (const s of sources) {
+      if (s.maxCurrentMa === undefined) continue;
+      report(s.component, 'fonte', s.maxCurrentMa, draws.filter((d) => d.source === s.key), [s.component]);
+    }
+    const limited = [...this.plcs.values()].flatMap((p) =>
+      this.plcActive(p.component) ? p.system.digitalOutputs.filter((q) => q.maxCurrentMa !== undefined && p.outputs[q.address]).map((q) => ({ p, q })) : [],
+    );
+    if (!limited.length) return faults;
+    const { uf } = this.buildNets(false);
+    for (const { p, q } of limited) {
+      const net = uf.find(term(q.component, q.terminal));
+      // uma carga ligada a duas fontes conta uma vez por saída
+      const seen = new Set<string>();
+      const list = draws.filter((d) => {
+        const ok = uf.find(d.plusNode) === net && !seen.has(d.load);
+        if (ok) seen.add(d.load);
+        return ok;
+      });
+      const owner = q.component === p.component ? p.component : `${q.component} (módulo de ${p.component})`;
+      report(owner, `saída ${q.address} (${q.terminal})`, q.maxCurrentMa!, list, [q.component, p.component]);
+    }
+    return faults;
+  }
+
+  /** withPlcOutputs=false monta as redes sem ligar as saídas digitais ao borne de alimentação. */
+  private buildNets(withPlcOutputs = true): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
     const uf = new UnionFind();
     const sources: SourceInfo[] = [];
     const analogSources: NetView['analogSources'] = [];
@@ -509,6 +616,7 @@ export class Simulation {
               component: cid,
               kind: 'dc',
               voltage: b.voltage,
+              ...(b.maxCurrentMa === undefined ? {} : { maxCurrentMa: b.maxCurrentMa }),
               labels: [
                 { label: `${key}+`, source: key, component: cid, terminal: b.positive, cls: `${b.kind.toUpperCase()}+${b.voltage}V` },
                 { label: `${key}-`, source: key, component: cid, terminal: b.negative, cls: '0V' },
@@ -538,7 +646,7 @@ export class Simulation {
             // saídas tipo fonte (PNP): Q ligado conecta o borne ao + de alimentação
             const plc = this.plcs.get(cid);
             const active = this.getState(cid, b.poweredState) === true && this.getState(cid, b.runState) === true;
-            if (plc && active) {
+            if (plc && active && withPlcOutputs) {
               for (const q of plc.system.digitalOutputs) if (plc.outputs[q.address]) uf.union(term(q.component, q.supply), term(q.component, q.terminal));
             }
             // saídas analógicas: com a CPU em RUN, o valor do programa limitado à faixa; senão 0
@@ -566,6 +674,8 @@ export class Simulation {
     this.listeners.forEach((l) => l(change));
   }
 }
+
+const fmtMa = (ma: number) => `${Number.isInteger(ma) ? ma : ma.toFixed(1).replace('.', ',')} mA`;
 
 function dedupe(faults: Fault[]): Fault[] {
   const seen = new Set<string>();

@@ -55,6 +55,12 @@ export interface PowerSourceBehavior {
   negative: string;
   voltage: number;
   kind: 'dc' | 'ac';
+  /**
+   * Capacidade declarada da fonte, em mA. Se a soma de `currentMa` das cargas energizadas
+   * por ela passar disso, a engine gera a falha `overload` (só aviso; nada é desligado).
+   * Ausente = sem limite.
+   */
+  maxCurrentMa?: number;
 }
 
 /** Carga (bobina, lâmpada): energiza quando os dois bornes fecham circuito na mesma fonte. */
@@ -65,6 +71,13 @@ export interface LoadBehavior {
   state: string;
   /** Se definido, só energiza com fonte desta tensão (gera aviso caso contrário). */
   ratedVoltage?: number;
+  /**
+   * Carga com polaridade (LED, entrada de optoacoplador): só energiza com o + no 1º borne
+   * e o − no 2º. Invertida não energiza e gera a falha `reverse-polarity`. Ausente = sem polaridade.
+   */
+  polarized?: boolean;
+  /** Consumo declarado quando energizada, em mA (orçamento de corrente; ver `maxCurrentMa`). */
+  currentMa?: number;
 }
 
 /** Fonte trifásica: três potenciais de fase distintos (sequência L1→L2→L3). */
@@ -165,6 +178,16 @@ export interface PlcRuntimeBehavior {
   analogOutputs?: PlcAnalogOutput[];
   /** Aceita módulos de expansão no barramento (ver plc-expansion). Ausente = sem expansão. */
   expansion?: { maxModules: number };
+  /**
+   * Tensão nominal das entradas digitais (V). O + de uma fonte de tensão maior gera a falha
+   * `input-overvoltage` e a entrada lê 0. Ausente = aceita qualquer tensão CC (comportamento antigo).
+   */
+  inputVoltage?: number;
+  /**
+   * Corrente máxima de cada saída digital (mA). Cargas energizadas pela saída (com `currentMa`)
+   * acima disso geram a falha `overload`. Ausente = sem limite.
+   */
+  outputMaxCurrentMa?: number;
   /** Quantidade de memórias M0..Mn-1. */
   memoryBits: number;
   /** Quantidade de words INT16 MW0..MWn-1 (setpoints, valores calculados). */
@@ -224,6 +247,10 @@ export interface PlcExpansionBehavior {
   outputSupply?: string;
   /** Borne de referência das saídas analógicas (ex.: "M"); obrigatório se houver saídas analógicas. */
   analogCommon?: string;
+  /** Tensão nominal das entradas digitais do módulo (V); ver PlcRuntimeBehavior.inputVoltage. */
+  inputVoltage?: number;
+  /** Corrente máxima de cada saída digital do módulo (mA); ver PlcRuntimeBehavior.outputMaxCurrentMa. */
+  outputMaxCurrentMa?: number;
   digitalInputs?: PlcDigitalIo[];
   digitalOutputs?: PlcDigitalIo[];
   analogInputs?: PlcAnalogInput[];

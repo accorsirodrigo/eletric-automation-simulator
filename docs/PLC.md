@@ -15,8 +15,8 @@ FBD, SFC e outras linguagens entram como novos compiladores para a mesma IR (`pa
 | Borne | Comportamento |
 |---|---|
 | L+ / M | Alimentação 24 Vcc. `powered = true` quando L+ está no + e M no − da mesma fonte de 24 V. |
-| I0..I3 | Lê 1 quando o borne está no + de uma fonte CC cujo 0 V está no M do CLP (referência comum). |
-| Q0..Q3 | Saída tipo fonte (PNP): Q = 1 liga o borne ao L+. |
+| I0..I3 | Lê 1 quando o borne está no + de uma fonte CC cujo 0 V está no M do CLP (referência comum). Entradas de 24 V (`inputVoltage: 24`): + de fonte acima de 24 V → falha `input-overvoltage` e a entrada lê 0. |
+| Q0..Q3 | Saída tipo fonte (PNP): Q = 1 liga o borne ao L+. Limite declarado de 500 mA por saída (`outputMaxCurrentMa`): cargas com `currentMa` alimentadas pela saída acima disso → falha `overload` (só aviso). Ver [regras elétricas](COMPONENT-SDK.md#regras-elétricas-f70). |
 | AI0 | 0–10 V. Lê o simulador `analog-source` cujo SIG está no borne e o COM no M. |
 | AI1 | 4–20 mA. Fora de 3,6–21 mA → sinal inválido (`null`, NAMUR NE43). Dentro, limitado a 4–20. |
 
@@ -71,7 +71,7 @@ O CLP genérico aceita até **8 módulos** no barramento (`expansion.maxModules`
 ```
 
 - **Endereçamento contínuo:** cada área (I, Q, AI, AQ) continua de onde a CPU parou, na ordem dos slots. CPU com I0–I3 + DI8 no slot 1 → I4–I11; DO8 no slot 2 → Q4–Q11; AI4 → a partir de AI2. Sem `slot`, vale a ordem no projeto (depois dos numerados). Trocar o slot renumera; o compilador acusa endereços que deixaram de existir.
-- **Barramento:** o módulo é alimentado e comandado pela CPU. O estado `powered` (LED) acompanha a CPU. Entradas digitais leem 1 com o + da fonte cujo 0 V é o M da CPU, como na CPU. Saídas digitais conectam o borne L+ do próprio módulo (alimentação das saídas). Entradas analógicas usam o M da CPU como referência; saídas analógicas usam o M do próprio módulo.
+- **Barramento:** o módulo é alimentado e comandado pela CPU. O estado `powered` (LED) acompanha a CPU. Entradas digitais leem 1 com o + da fonte cujo 0 V é o M da CPU, como na CPU, com a tensão nominal do **módulo** (`inputVoltage`). Saídas digitais conectam o borne L+ do próprio módulo (alimentação das saídas), com o limite de corrente do módulo (`outputMaxCurrentMa`). Entradas analógicas usam o M da CPU como referência; saídas analógicas usam o M do próprio módulo.
 - **Saídas analógicas:** o programa escreve em unidade de engenharia (V ou mA). O sinal é limitado à faixa do módulo; com a CPU fora de RUN a saída vai a 0 (em 4–20 mA isso é falha de sinal para quem lê).
 - **Na interface:** um módulo adicionado da biblioteca acopla sozinho na primeira CPU com vaga. O Inspector mostra *Acoplado a*, *Slot* e o endereço global de cada borne; os bornes do módulo na placa exibem o endereço global.
 - **Indicador analógico** (`analog-meter-v`, `analog-meter-ma`): mostra o valor de uma AQ (ou de um simulador) ligada em SIG/COM; "—" sem sinal válido.

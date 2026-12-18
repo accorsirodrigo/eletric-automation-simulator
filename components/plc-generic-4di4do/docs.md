@@ -21,6 +21,8 @@ Controlador lógico programável. Lê as entradas, executa as redes Ladder e atu
 > As saídas deste modelo são digitais, do tipo positivo virtual (+24 V). AI0 e AI1 possuem faixas fixas. M é o comum da alimentação, não uma memória Ladder.
 > Programável em Ladder ou Structured Text (ver docs/PLC.md). Varredura a cada 10 ms de tempo virtual. Memórias M0–M7, words INT16 MW0–MW15 e temporizadores T0–T3 (TON/TOF/TP), contadores C0–C7 (CTU/CTD/CTUD) e malhas PID0–PID1. Mapa Modbus padrão em docs/MODBUS.md. Perder a alimentação zera a memória; RUN desligado (STOP) desliga as saídas e mantém a memória.
 
+**Regras elétricas:** entradas de 24 V (`inputVoltage`): + acima de 24 V gera `input-overvoltage` e a entrada lê 0. Saídas de até 500 mA cada (`outputMaxCurrentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Origem: protótipo v0.5, tipo `plc`. Modelo lógico/didático; em equipamentos reais a identificação dos bornes varia por fabricante._
 
 **Módulos de expansão:** aceita até 8 módulos no barramento (DI8, DI16, DO8, AI4, AQ2). Os endereços continuam a numeração da CPU na ordem dos slots: com um DI8 no slot 1, as entradas vão de I0–I3 (CPU) a I4–I11 (módulo). Saídas analógicas AQ aparecem no Modbus como float32 a partir do input register 300.

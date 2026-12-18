@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "relay-module-5v-1ch",
   "name": "Módulo relé 5 V (1 canal)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Eletrônica de interface",
   "prefix": "K",
   "description": "Módulo relé de 1 canal com bobina de 5 V acionada pela entrada IN (ativo em nível alto) e contato reversível seco.",
@@ -74,6 +74,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 70,
       "terminals": [
         "IN",
         "GND"

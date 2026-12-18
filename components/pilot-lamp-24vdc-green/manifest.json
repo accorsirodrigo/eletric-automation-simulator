@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "pilot-lamp-24vdc-green",
   "name": "Sinaleiro verde 24 Vcc",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "Sinalização",
   "prefix": "H",
   "description": "Sinaleiro de 24 Vcc virtual.",
@@ -38,6 +38,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 20,
       "terminals": [
         "X1",
         "X2"

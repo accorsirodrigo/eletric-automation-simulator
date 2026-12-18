@@ -19,4 +19,6 @@ Relé auxiliar independente, com uma bobina virtual de 24 Vcc e quatro contatos 
 
 > A bobina só energiza em fonte de 24 Vcc. Ligada em outra tensão, a bancada mostra falha e o relé não atua.
 
+**Consumo declarado:** ~36 mA na bobina (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Modelo lógico/didático; em equipamentos reais a identificação dos bornes varia por fabricante._

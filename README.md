@@ -3,7 +3,7 @@
 Prototipagem e simulação de quadros elétricos e automação, **local-first**.
 Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" ou "contator", só comportamentos primitivos.
 
-> Produto didático/virtual. Simulação **lógica** (não calcula corrente/impedância). Não é ECAD certificado nem sistema de segurança.
+> Produto didático/virtual. Simulação **lógica** (não calcula corrente/impedância). Limites de corrente entram só como **orçamento declarado** nos manifestos (consumo × capacidade), não como cálculo elétrico. Não é ECAD certificado nem sistema de segurança.
 
 **Versão publicada:** https://accorsirodrigo.github.io/eletric-automation-simulator/ (atualizada a cada merge na `main`).
 
@@ -11,13 +11,13 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 
 | Área | Recursos |
 |---|---|
-| Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
+| Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação, tensão errada, sobretensão em entrada, polaridade invertida, sobrecarga declarada), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
 | Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
 | CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
 | Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
-| Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Arduino está no roadmap (F7.1) |
+| Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Regras na engine: sobretensão em entrada (`inputVoltage`), LED/opto com polaridade (`polarized`) e orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`, exemplo `orcamento-corrente`). Ver [regras elétricas](docs/COMPONENT-SDK.md#regras-elétricas-f70). Arduino está no roadmap (F7.1) |
 | SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 
 ## Começando

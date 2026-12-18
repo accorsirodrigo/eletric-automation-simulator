@@ -16,7 +16,7 @@
 | F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em SVG e PDF (impressão); DXF, folha do CLP e multi-folhas pendentes — ver abaixo | 🟡 SVG/PDF entregues |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
-| F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ⏳ — ver abaixo | 🟡 manifestos entregues |
+| F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
 | F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
 | F8 | C#, FBD/SFC, IHM, processos, PWA/Tauri | ⏳ |
 
@@ -72,14 +72,17 @@ Decisões da avaliação (2026-12):
 - **A simulação continua lógica.** A corrente não é calculada; os limites entram como **orçamento declarativo** (consumo por carga × capacidade por saída/fonte) e geram a falha `overload`.
 - **Local-first.** O usuário traz o `.hex` (Arduino IDE → "Exportar binário compilado"). Compilar via `arduino-cli` pelo bridge local seria só um extra opcional.
 
-Pendente na F7.0 (regras na engine, ~1–1,5 semana):
-1. `inputVoltage` em entradas (`plc-runtime` e futuras): hoje uma entrada lê 1 com o + de qualquer fonte CC, então 24 V num pino de 5 V não gera falha.
-2. `load.polarized`: LED e opto com polaridade (hoje inverter A/K também acende).
-3. Orçamento de corrente: `currentMa` nas cargas e `maxCurrentMa` em saídas e fontes, gerando a falha `overload`.
-4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador.
+**Entregue (F7.0, regras na engine)** — detalhes em [COMPONENT-SDK.md](COMPONENT-SDK.md#regras-elétricas-f70) e [ADR 0007](adr/0007-orcamento-de-corrente-declarativo.md):
+1. ✅ `inputVoltage` em entradas (`plc-runtime` e `plc-expansion`): + de fonte acima da nominal → falha `input-overvoltage` e a entrada lê 0. CLP genérico e módulos DI declaram 24 V.
+2. ✅ `load.polarized`: LED e opto com polaridade; invertido não liga e gera `reverse-polarity` (optoacopladores).
+3. ✅ Orçamento de corrente: `currentMa` nas cargas, `maxCurrentMa` nas fontes e `outputMaxCurrentMa` nas saídas digitais de CLP/módulos → falha `overload` (só aviso), com exemplo `orcamento-corrente`.
+
+Ainda pendente:
+4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador (vai com a F7.1).
+5. Evoluções do orçamento, se fizerem falta: limite em contatos (`contact`, ex.: canal do ULN2003 ~500 mA, contato de relé), consumo próprio do CLP/módulos e corrente das entradas, subtensão em entrada (24 V lendo 5 V como 0).
 
 Pré-requisitos da F7.1 (Arduino):
-1. F7.0 completa.
+1. F7.0 completa (regras entregues; falta o item 4, que nasce junto com o GPIO).
 2. ADR "Firmware como dado em emulador isolado": relação com o princípio 2 do AGENTS.md, limite de 32 KB, orçamento de ciclos por `advance`, validação do Intel HEX.
 3. Spike de desempenho do avr8js no Web Worker num celular de entrada (Blink e PWM), com meta de pelo menos 0,5× o tempo real.
 4. Regras determinísticas: entradas amostradas em quantum fixo (ex.: 0,1 ms), pino flutuante lê 0 com aviso, PWM tratado como valor médio.

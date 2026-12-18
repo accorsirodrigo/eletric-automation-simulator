@@ -76,6 +76,10 @@ export function validateManifest(input: unknown): string[] {
     (b.digitalOutputs ?? []).forEach((x) => /^Q\d+$/.test(x.address) || issues.push(`${where}: saída "${x.address}" deve ser Q<n>`));
     [...(b.analogInputs ?? []), ...(b.analogOutputs ?? [])].forEach((x) => x.min < x.max || issues.push(`${where}: ${x.address} com faixa inválida`));
   };
+  const checkElectrical = (where: string, b: { inputVoltage?: number; outputMaxCurrentMa?: number; digitalInputs?: unknown[]; digitalOutputs?: unknown[] }) => {
+    if (b.inputVoltage !== undefined && !(b.digitalInputs ?? []).length) issues.push(`${where}: inputVoltage sem entradas digitais`);
+    if (b.outputMaxCurrentMa !== undefined && !(b.digitalOutputs ?? []).length) issues.push(`${where}: outputMaxCurrentMa sem saídas digitais`);
+  };
   const distinct = (where: string, ts: string[]) => {
     if (new Set(ts).size !== ts.length) issues.push(`${where}: bornes repetidos`);
   };
@@ -130,6 +134,7 @@ export function validateManifest(input: unknown): string[] {
       case 'plc-expansion': {
         needEngineState(where, b.poweredState);
         checkIo(where, b);
+        checkElectrical(where, b);
         if ((b.digitalOutputs ?? []).length) {
           if (!b.outputSupply) issues.push(`${where}: outputSupply obrigatório com saídas digitais`);
           else needTerminal(where, b.outputSupply);
@@ -157,6 +162,7 @@ export function validateManifest(input: unknown): string[] {
         if (!run) issues.push(`${where}: estado "${b.runState}" não existe`);
         else if (run.type !== 'boolean' || run.control?.kind !== 'toggle') issues.push(`${where}: runState precisa ser boolean toggle`);
         checkIo(where, b);
+        checkElectrical(where, b);
         if (b.expansion && (!Number.isInteger(b.expansion.maxModules) || b.expansion.maxModules < 1)) issues.push(`${where}: expansion.maxModules inválido`);
         if (m.behaviors.filter((x) => x.type === 'plc-runtime').length > 1) issues.push(`${where}: só um plc-runtime por componente`);
         if (b.modbus) {

@@ -154,7 +154,8 @@ Estado `actuated` (`momentary`, label "Atuado"), `contact` `13`/`14` NA e `21`/`
 Já existem e servem de modelo: `power-supply-5vdc`, `relay-module-5v-1ch`, `interface-relay-24vdc-1co`, `optocoupler-24v-to-5v`, `optocoupler-5v-to-24v` e `driver-uln2003` (categoria "Eletrônica de interface", prefixo `K`).
 - Opto, relé e ULN são `load` na entrada, com o `ratedVoltage` do lado que comanda, mais `contact` na saída.
 - Para circuitos com 5 V e 24 V, a referência comum é unir GND e M.
-- Limite de corrente e polaridade ainda não são verificados: deixe isso claro na ficha.
+- LED/opto: `"polarized": true` na `load` (A no 1º borne, K no 2º); invertido não liga e gera `reverse-polarity`.
+- Orçamento de corrente: `currentMa` na `load` (consumo aproximado) e `maxCurrentMa` na `power-source`. Passar do limite gera a falha `overload` (só aviso). A corrente real não é calculada: diga isso na ficha.
 
 ## Borne / barramento
 

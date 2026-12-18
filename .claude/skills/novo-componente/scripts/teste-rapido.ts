@@ -17,6 +17,7 @@
  * "faults": número esperado de falhas (curto, tensão incompatível...) naquele passo; omitido = não confere.
  * "expectFault": tipo ou trecho do texto de alguma falha do passo. Tipos: "voltage-mismatch"
  *   (carga ligada em fonte de outra tensão), "short-circuit" (curto), "oscillation" (não converge).
+ *   Regras da F7.0: "input-overvoltage", "reverse-polarity" (LED/opto invertido) e "overload" (orçamento de corrente).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

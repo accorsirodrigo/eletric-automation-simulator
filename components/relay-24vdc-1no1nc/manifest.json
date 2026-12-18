@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "relay-24vdc-1no1nc",
   "name": "Relé auxiliar 24 Vcc 1NA+1NF",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Contatores e relés",
   "prefix": "K",
   "description": "Relé auxiliar independente, com uma bobina virtual de 24 Vcc e dois contatos auxiliares.",
@@ -74,6 +74,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 21,
       "terminals": [
         "A1",
         "A2"

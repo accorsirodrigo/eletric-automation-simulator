@@ -72,6 +72,7 @@ Use a ferramenta de perguntas (AskUserQuestion) quando houver, ou pergunte no ch
    - `position` de cada borne com `x`/`y` entre 0 e 1. A convenção é entrada em cima (`y: 0.08`) e saída embaixo (`y: 0.92`), com `x` distribuído por `(i+1)/(n+1)` na fileira e os dois bornes de um mesmo contato na mesma coluna (como 13 em cima e 14 embaixo).
    - Estados com `label` curto. Estado calculado pela engine (escrito por `load`/`three-phase-load`) **não** tem `control`.
    - `ratedVoltage` em toda `load`, igual à tensão da fonte esperada.
+   - `currentMa` em toda `load` com o consumo aproximado (ex.: sinaleiro 24 V ~20 mA) e `maxCurrentMa` em fontes; `polarized: true` em LED/opto. Ver "Regras elétricas" em `docs/COMPONENT-SDK.md`.
    - `appearance`, com `indicatorState`/`indicatorColor` quando houver LED, e `schematic` (`load: lamp|coil|generic`, `actuator: push|estop|switch|selector|breaker|thermal`) para o símbolo certo no esquema elétrico.
 3. **`components/<id>/docs.md`:** a ficha ⓘ, no formato dos existentes:
    - título e descrição;

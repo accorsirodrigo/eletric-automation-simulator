@@ -212,6 +212,10 @@
                   "dc",
                   "ac"
                 ]
+              },
+              "maxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
               }
             }
           },
@@ -271,6 +275,13 @@
                 "type": "string"
               },
               "ratedVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "polarized": {
+                "type": "boolean"
+              },
+              "currentMa": {
                 "type": "number",
                 "exclusiveMinimum": 0
               }
@@ -549,6 +560,14 @@
                   }
                 }
               },
+              "inputVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "outputMaxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
               "memoryBits": {
                 "type": "integer",
                 "minimum": 0,
@@ -681,6 +700,14 @@
               },
               "analogCommon": {
                 "type": "string"
+              },
+              "inputVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "outputMaxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "digitalInputs": {
                 "type": "array",

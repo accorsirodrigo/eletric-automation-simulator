@@ -13,4 +13,6 @@ Sinaleiro de 24 Vcc virtual.
 
 - `lit` (boolean, calculado pela engine) — Aceso
 
+**Consumo declarado:** ~20 mA aceso (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Origem: protótipo v0.5, tipo `lamp`. Modelo lógico/didático; em equipamentos reais a identificação dos bornes varia por fabricante._

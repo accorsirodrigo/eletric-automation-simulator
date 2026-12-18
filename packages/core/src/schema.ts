@@ -134,6 +134,7 @@ export const componentManifestSchema = {
               negative: { type: 'string' },
               voltage: { type: 'number', exclusiveMinimum: 0 },
               kind: { enum: ['dc', 'ac'] },
+              maxCurrentMa: { type: 'number', exclusiveMinimum: 0 },
             },
           },
           {
@@ -156,6 +157,8 @@ export const componentManifestSchema = {
               terminals: pairOfTerminals,
               state: { type: 'string' },
               ratedVoltage: { type: 'number', exclusiveMinimum: 0 },
+              polarized: { type: 'boolean' },
+              currentMa: { type: 'number', exclusiveMinimum: 0 },
             },
           },
           {
@@ -218,6 +221,8 @@ export const componentManifestSchema = {
                 required: ['maxModules'],
                 properties: { maxModules: { type: 'integer', minimum: 1, maximum: 32 } },
               },
+              inputVoltage: { type: 'number', exclusiveMinimum: 0 },
+              outputMaxCurrentMa: { type: 'number', exclusiveMinimum: 0 },
               memoryBits: { type: 'integer', minimum: 0, maximum: 1024 },
               memoryWords: { type: 'integer', minimum: 0, maximum: 1024 },
               modbus: {
@@ -254,6 +259,8 @@ export const componentManifestSchema = {
               poweredState: { type: 'string' },
               outputSupply: { type: 'string' },
               analogCommon: { type: 'string' },
+              inputVoltage: { type: 'number', exclusiveMinimum: 0 },
+              outputMaxCurrentMa: { type: 'number', exclusiveMinimum: 0 },
               digitalInputs: { type: 'array', items: digitalIo },
               digitalOutputs: { type: 'array', items: digitalIo },
               analogInputs: { type: 'array', items: analogIn },

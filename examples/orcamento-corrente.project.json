@@ -1,0 +1,580 @@
+{
+  "formatVersion": 1,
+  "name": "Orçamento de corrente · fonte 5 V e saída do CLP (overload)",
+  "components": [
+    {
+      "id": "G24",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 40,
+        "y": 60
+      }
+    },
+    {
+      "id": "G5",
+      "type": "power-supply-5vdc",
+      "position": {
+        "x": 180,
+        "y": 60
+      }
+    },
+    {
+      "id": "S1",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 340,
+        "y": 60
+      }
+    },
+    {
+      "id": "S2",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 480,
+        "y": 60
+      }
+    },
+    {
+      "id": "S3",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 620,
+        "y": 60
+      }
+    },
+    {
+      "id": "S4",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 760,
+        "y": 60
+      }
+    },
+    {
+      "id": "K1",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 40,
+        "y": 260
+      }
+    },
+    {
+      "id": "K2",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 170,
+        "y": 260
+      }
+    },
+    {
+      "id": "K3",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 300,
+        "y": 260
+      }
+    },
+    {
+      "id": "K4",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 430,
+        "y": 260
+      }
+    },
+    {
+      "id": "K5",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 560,
+        "y": 260
+      }
+    },
+    {
+      "id": "K6",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 690,
+        "y": 260
+      }
+    },
+    {
+      "id": "K7",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 820,
+        "y": 260
+      }
+    },
+    {
+      "id": "K8",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 950,
+        "y": 260
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 40,
+        "y": 520
+      },
+      "program": {
+        "language": "st",
+        "source": "(* Q0 alimenta KM1..KM3 (3 × 125 mA = 375 mA, dentro dos 500 mA da saída).\n   Com S4 fechada, KM4 e KM5 entram na mesma saída: 625 mA → falha overload. *)\nQ0 := I0;\n"
+      }
+    },
+    {
+      "id": "KM1",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 420,
+        "y": 520
+      }
+    },
+    {
+      "id": "KM2",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 570,
+        "y": 520
+      }
+    },
+    {
+      "id": "KM3",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 720,
+        "y": 520
+      }
+    },
+    {
+      "id": "KM4",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 870,
+        "y": 520
+      }
+    },
+    {
+      "id": "KM5",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 1020,
+        "y": 520
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#9aa0a6"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "S2",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "K1",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K2",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "K2",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K3",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "K3",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K4",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "K4",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K5",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "K5",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K6",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w17",
+      "from": {
+        "component": "K6",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w18",
+      "from": {
+        "component": "S2",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K7",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w19",
+      "from": {
+        "component": "K7",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w20",
+      "from": {
+        "component": "S2",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K8",
+        "terminal": "IN"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w21",
+      "from": {
+        "component": "K8",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w22",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S3",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w23",
+      "from": {
+        "component": "S3",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I0"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w24",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "A1"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w25",
+      "from": {
+        "component": "KM1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w26",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "KM2",
+        "terminal": "A1"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w27",
+      "from": {
+        "component": "KM2",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w28",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "KM3",
+        "terminal": "A1"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w29",
+      "from": {
+        "component": "KM3",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w30",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "S4",
+        "terminal": "13"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w31",
+      "from": {
+        "component": "S4",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "KM4",
+        "terminal": "A1"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w32",
+      "from": {
+        "component": "KM4",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    },
+    {
+      "id": "w33",
+      "from": {
+        "component": "S4",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "KM5",
+        "terminal": "A1"
+      },
+      "color": "#8b5a2b"
+    },
+    {
+      "id": "w34",
+      "from": {
+        "component": "KM5",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#3a7bd5"
+    }
+  ]
+}

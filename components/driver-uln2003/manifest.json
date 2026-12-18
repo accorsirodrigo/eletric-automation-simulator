@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "driver-uln2003",
   "name": "Driver ULN2003 (7 canais)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Eletrônica de interface",
   "prefix": "K",
   "description": "Driver Darlington de 7 canais com saídas em coletor aberto: cada entrada de 5 V liga uma saída que absorve corrente para o GND, acionando cargas de 12/24 V (relés, solenoides, sinaleiros).",
@@ -200,6 +200,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN1",
         "GND"
@@ -218,6 +219,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN2",
         "GND"
@@ -236,6 +238,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN3",
         "GND"
@@ -254,6 +257,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN4",
         "GND"
@@ -272,6 +276,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN5",
         "GND"
@@ -290,6 +295,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN6",
         "GND"
@@ -308,6 +314,7 @@
     },
     {
       "type": "load",
+      "currentMa": 1,
       "terminals": [
         "IN7",
         "GND"

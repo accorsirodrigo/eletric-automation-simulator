@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "plc-exp-di16",
   "name": "Módulo de expansão 16 DI 24 Vcc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Automação",
   "prefix": "SM",
   "description": "Módulo de 16 entradas digitais 24 Vcc (tipo PNP/sink) para o barramento do CLP.",
@@ -164,6 +164,7 @@
   "behaviors": [
     {
       "type": "plc-expansion",
+      "inputVoltage": 24,
       "poweredState": "powered",
       "digitalInputs": [
         {

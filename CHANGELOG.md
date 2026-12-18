@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+### Regras elétricas na engine (F7.0)
+
+- **Sobretensão em entrada** (`inputVoltage` em `plc-runtime`/`plc-expansion`): + de fonte acima da tensão nominal da entrada, referenciada ao M do CLP, gera a falha `input-overvoltage` e a entrada lê 0. CLP genérico (1.3.0) e módulos DI8/DI16 declaram 24 V.
+- **Polaridade** (`load.polarized`): LED/opto só liga com + no 1º borne; invertido não liga e gera `reverse-polarity`. Optoacopladores 24→5 V e 5→24 V atualizados.
+- **Orçamento de corrente declarativo:** `currentMa` nas cargas, `maxCurrentMa` nas fontes e `outputMaxCurrentMa` nas saídas digitais de CLP/módulos geram a falha `overload` (só aviso, nada desliga). A corrente real continua não calculada — ver [ADR 0007](docs/adr/0007-orcamento-de-corrente-declarativo.md).
+- **Valores declarados** nos manifestos (versões incrementadas): fonte 5 V 500 mA, fonte 24 V 5 A, saída de CLP/DO8 500 mA, módulo relé 5 V 70 mA, sinaleiros 20 mA, relés 17–36 mA, contatores 100–125 mA, LED de opto 10 mA, entrada do ULN2003 1 mA.
+- **Exemplo** `orcamento-corrente`: fonte 5 V com módulos relé e saída Q0 com contatores; chaves que passam do limite e mostram a falha.
+- **Docs:** regras elétricas em `docs/COMPONENT-SDK.md`, `docs/PLC.md`, fichas dos componentes, README e ROADMAP (F7.0 entregue, exceto relé ativo em nível baixo, que vai com a F7.1).
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**
