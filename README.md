@@ -18,7 +18,7 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
 | Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
 | Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Regras na engine: sobretensão em entrada (`inputVoltage`), LED/opto com polaridade (`polarized`) e orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`, exemplo `orcamento-corrente`). Ver [regras elétricas](docs/COMPONENT-SDK.md#regras-elétricas-f70). Arduino está no roadmap (F7.1) |
-| SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
+| Projetos e offline | Vários projetos salvos no navegador (IndexedDB): abrir, renomear, duplicar, excluir (botão **Projetos**). Funciona **offline** depois da primeira visita e pode ser **instalado como app** (PWA) || SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 
 ## Começando
 
@@ -30,6 +30,10 @@ npm run preview        # serve o build localmente
 npm run check          # typecheck + valida manifestos/projetos + testes (rode antes de abrir PR)
 npm run import:v05 -- quadro-lab-projeto.json   # converte projeto salvo no protótipo 0.5
 ```
+
+**Offline e instalação:** abra o site uma vez (ex.: <https://accorsirodrigo.github.io/eletric-automation-simulator/>) e ele passa a funcionar sem internet. Para instalar como app, use **⤓ Instalar** na barra (quando o navegador oferecer) ou "Instalar app"/"Adicionar à tela inicial" no menu do navegador. Quando sair versão nova, aparece **Nova versão disponível — Recarregar**. O service worker só é registrado no build (`npm run build` + `npm run preview`), não no `npm run dev`.
+
+**Projetos salvos:** cada projeto alterado entra na lista **Projetos**, salvo automaticamente neste navegador (IndexedDB; se indisponível, `localStorage`). Exemplos e "Novo" só entram na lista quando você os altera; **Abrir** (arquivo) salva na hora. O autosave único das versões anteriores é migrado sozinho na primeira abertura. Para outro computador, use **Exportar**.
 
 **Componente novo:** cada um é uma pasta em `components/` com `manifest.json` + `docs.md` ([docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md)). No Claude Code, a skill `novo-componente` (em `.claude/skills/`) guia a criação de componentes físicos (sinaleiros, botões, contatores, sensores…) por entrevista e já testa o resultado.
 
@@ -74,7 +78,7 @@ cargo run --example probe                  # teste sem interface: imprime um cic
 
 ```
 apps/
-  web/       interface (Vite + React); engine roda num Web Worker
+  web/       interface (Vite + React); engine roda num Web Worker; projetos em IndexedDB (src/persistence), PWA (pwa/, public/)
 packages/
   core/      contratos TS, schema do manifesto, registry, formato de projeto (sem UI, sem Node)
   engine/    simulação headless (roda em Node, Web Worker, bridge) + tempo virtual

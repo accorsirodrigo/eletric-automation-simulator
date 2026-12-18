@@ -4,15 +4,15 @@
  */
 import type { HmiConfig, PlcProgram, Project } from '@quadrolab/core';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
+import { getRepository } from './persistence/idb';
 
-export const PROJECT_KEY = 'quadrolab:project:v1';
 export const CHANNEL = 'quadrolab';
 /** Rascunho do editor levado do modal para a janela própria (lido uma vez). */
 export const plcDraftKey = (tag: string) => `quadrolab:plc-draft:${tag}`;
 
 export type ChannelMsg =
   // projeto atual (principal → auxiliares) e pedido dele (auxiliar → principal)
-  | { t: 'project'; project: Project }
+  | { t: 'project'; project: Project; id?: string }
   | { t: 'hello-hmi' }
   | { t: 'hello-plc'; tag: string }
   // IHM editou as telas
@@ -23,11 +23,24 @@ export type ChannelMsg =
   | { t: 'plc-apply'; tag: string; program: PlcProgram; nonce: string }
   | { t: 'plc-applied'; tag: string; nonce: string; online: boolean };
 
-export function loadSavedProject(): Project | undefined {
+/**
+ * Projeto aberto por último na janela principal, lido do armazenamento (IndexedDB ou fallback).
+ * As janelas auxiliares usam isto para abrir mesmo sem a principal; com ela aberta, o
+ * BroadcastChannel entrega a versão ao vivo logo em seguida.
+ */
+export async function loadSavedProject(): Promise<{ id: string; project: Project } | undefined> {
   try {
-    const s = localStorage.getItem(PROJECT_KEY);
-    return s ? (JSON.parse(s) as Project) : undefined;
+    return await (await getRepository()).loadCurrent();
   } catch {
     return undefined;
+  }
+}
+
+/** Grava o projeto atual (usado pela IHM quando edita as telas). */
+export async function saveProject(id: string, project: Project): Promise<void> {
+  try {
+    await (await getRepository()).save(id, project);
+  } catch {
+    /* sem armazenamento: a principal, se aberta, salva ao receber a mensagem */
   }
 }

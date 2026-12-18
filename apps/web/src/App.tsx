@@ -6,6 +6,9 @@ import { layoutOf } from './geometry';
 import { downloadJson, downloadSvg, parseProjectFile, printSvg } from './io';
 import { useSimulation } from './sim/useSimulation';
 import { emptyProject, nextTag, uid, useProjectStore } from './store';
+import type { ProjectRepository } from './persistence/repository';
+import { applyUpdate, promptInstall, usePwa } from './pwa';
+import { ProjectsDialog } from './components/ProjectsDialog';
 import { Board, type Selection } from './components/Board';
 import { InfoDialog } from './components/InfoDialog';
 import { Inspector } from './components/Inspector';
@@ -16,8 +19,10 @@ import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
 type Drawer = 'library' | 'inspector' | undefined;
 
-export function App() {
-  const store = useProjectStore();
+export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?: string; project: Project } }) {
+  const store = useProjectStore(repo, initial);
+  const pwa = usePwa();
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const { project, update } = store;
   const sim = useSimulation();
   const [selection, setSelection] = useState<Selection>();
@@ -56,7 +61,7 @@ export function App() {
       if (m.t === 'hmi') {
         update((d) => { d.hmi = m.hmi; });
       } else if (m.t === 'hello-hmi' || m.t === 'hello-plc') {
-        ch.postMessage({ t: 'project', project: projectRef.current } satisfies ChannelMsg);
+        ch.postMessage({ t: 'project', project: projectRef.current, id: projectIdRef.current } satisfies ChannelMsg);
         const s = simRef.current;
         ch.postMessage({ t: 'plc-live', running: s.running, plc: s.frame?.plc ?? {} } satisfies ChannelMsg);
       } else if (m.t === 'plc-apply') {
@@ -80,10 +85,12 @@ export function App() {
     channel.current?.postMessage({ t: 'plc-live', running: sim.running, plc: sim.frame?.plc ?? {} } satisfies ChannelMsg);
   }, [sim.frame, sim.running]);
   const projectRef = useRef(project);
+  const projectIdRef = useRef(store.projectId);
   useEffect(() => {
     projectRef.current = project;
-    channel.current?.postMessage({ t: 'project', project } satisfies ChannelMsg);
-  }, [project]);
+    projectIdRef.current = store.projectId;
+    channel.current?.postMessage({ t: 'project', project, id: store.projectId } satisfies ChannelMsg);
+  }, [project, store.projectId]);
 
   const openHmi = () => {
     const url = `${location.pathname}${location.search}#hmi`;
@@ -252,9 +259,10 @@ export function App() {
     setProgramFor(undefined);
   };
 
-  const openProject = (p: Project, msg?: string) => {
+  /** Troca o projeto aberto. `id` = projeto salvo; sem id, entra na lista ao ser alterado (ou já, com `persist`). */
+  const openProject = (p: Project, msg?: string, opts?: { id?: string; persist?: boolean }) => {
     if (running) sim.stop();
-    store.replace(p);
+    store.load(opts?.id, p, opts);
     setSelection(undefined);
     setFitSignal((x) => x + 1);
     if (msg) notify(msg);
@@ -264,7 +272,7 @@ export function App() {
     if (!f) return;
     const r = parseProjectFile(await f.text());
     if (!r.project) return notify(r.errors.join(' · '), 'error');
-    openProject(r.project, [`"${r.project.name}" aberto.`, ...r.warnings].join(' '));
+    openProject(r.project, [`"${r.project.name}" aberto e salvo na lista de projetos.`, ...r.warnings].join(' '), { persist: true });
   };
 
   useEffect(() => {
@@ -324,8 +332,9 @@ export function App() {
             <option value="">Exemplos…</option>
             {examples.map((e) => <option key={e.file} value={e.file}>{e.project.name}</option>)}
           </select>
+          <button title="Projetos salvos neste navegador: abrir, renomear, duplicar, excluir" onClick={() => setProjectsOpen(true)}>Projetos</button>
           <button disabled={running} onClick={() => openProject(emptyProject(), 'Quadro vazio.')}>Novo</button>
-          <button disabled={running} onClick={() => fileInput.current?.click()}>Abrir</button>
+          <button disabled={running} title="Abrir um arquivo .project.json (entra na lista de projetos)" onClick={() => fileInput.current?.click()}>Abrir</button>
           <button onClick={() => downloadJson(project.name, project)}>Exportar</button>
           <button
             title="Exportar o esquema elétrico (SVG) do quadro montado"
@@ -355,6 +364,9 @@ export function App() {
         <button className={`modbus-btn ${sim.bridge.state}`} onClick={() => setModbusOpen(true)} title="Modbus TCP">
           <span className="dot" /> Modbus{sim.bridge.state === 'connected' && sim.bridge.clients ? ` · ${sim.bridge.clients}` : ''}
         </button>
+        {pwa.canInstall && (
+          <button title="Instalar o QuadroLab como app (funciona offline)" onClick={() => void promptInstall()}>⤓ Instalar</button>
+        )}
         <span className="grow" />
         <div className="tool-group run-group">
           {running && (
@@ -470,6 +482,31 @@ export function App() {
       )}
       {modbusOpen && (
         <ModbusPanel project={project} running={running} status={sim.bridge} onConnect={sim.setBridge} update={update} onClose={() => setModbusOpen(false)} />
+      )}
+      {projectsOpen && (
+        <ProjectsDialog
+          repo={repo}
+          currentId={store.projectId}
+          currentName={project.name}
+          disabled={running}
+          onOpen={(id, p) => {
+            openProject(p, `"${p.name}" aberto.`, { id });
+            setProjectsOpen(false);
+          }}
+          onRenameCurrent={(name) => update((d) => { d.name = name; })}
+          onDeletedCurrent={(next) => {
+            if (next) openProject(next.project, `Projeto excluído. "${next.project.name}" aberto.`, { id: next.id });
+            else openProject(emptyProject(), 'Projeto excluído.');
+          }}
+          onError={(m) => notify(m, 'error')}
+          onClose={() => setProjectsOpen(false)}
+        />
+      )}
+      {pwa.updateAvailable && (
+        <div className="update-banner" role="status">
+          Nova versão do QuadroLab disponível.
+          <button className="primary" onClick={applyUpdate}>Recarregar</button>
+        </div>
       )}
       {toast && <div className={`toast ${toast.kind}`} onClick={() => setToast(undefined)}>{toast.text}</div>}
     </div>

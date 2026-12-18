@@ -483,3 +483,16 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .ld-pal { min-height: 44px; }
   .ld-add { min-width: 44px; min-height: 44px; }
 }
+
+/* lista de projetos salvos */
+.project-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.project-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.project-list li.current { border-color: #38c172; }
+.project-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.project-info input { width: 100%; }
+.project-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.project-actions .danger { background: #7f1d1d; border-color: #b91c1c; color: #fecaca; }
+
+/* PWA: aviso de versão nova */
+.update-banner { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 10px; background: var(--panel); border: 1px solid #38c172; box-shadow: 0 10px 30px #000a; }

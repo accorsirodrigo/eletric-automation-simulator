@@ -6,7 +6,7 @@
 | F1 | Engine headless + componentes básicos + teste de partida com selo + variante por manifesto | ✅ |
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
-| F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB, PWA offline, editor Ladder gráfico com monitoração online por contato | ⏳ |
+| F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0007](adr/0007-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online por contato | 🟡 |
 | F3 | Tempo virtual (scheduler): TON/TOF, relé temporizador, disparo térmico por tempo | ⏳ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |
@@ -18,7 +18,7 @@
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
 | F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
 | F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
-| F8 | C#, FBD/SFC, IHM, processos, PWA/Tauri | ⏳ |
+| F8 | C#, FBD/SFC, IHM, processos, Tauri (PWA entregue na F2.1) | ⏳ |
 
 ## Entregue: módulo IHM (F5.2) — uso em [HMI.md](HMI.md)
 
