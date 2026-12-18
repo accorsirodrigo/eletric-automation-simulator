@@ -93,8 +93,8 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 - 2026-12-18 — Claude: esquema — referência cruzada através do `timer` (`coilStateOf` em
   `packages/core/src/schematic.ts`: contato comandado pela saída de um timer aponta para a bobina do `load`
   em `timer.inputs`). Teste com `partida-temporizada-termico` (falha sem a correção). check: 231 testes.
-  Branch `feat/f7-1-exemplos` tem: RESET rotulado, módulo relé com transistor, pisca-pisca, esta correção —
-  **ainda não mergeada na `main`**.
+  Branch `feat/f7-1-exemplos` (RESET rotulado, módulo relé com transistor, pisca-pisca, esta correção)
+  **mergeada na `main` pelo PR #23** (`f2a6575`), deploy ok.
 - 2026-12-18 — Claude: F3 — `timer` modo `cycle` (pisca-pisca) na engine/schema/tipos/SDK + componente
   `timer-relay-24vdc-flasher` + teste em `timers.test.ts`. ROADMAP: F3 e item 4 da F7.0 marcados.
 - 2026-12-18 — Claude: componente `relay-module-5v-1ch-transistor` (variante para Arduino, 5 mA no IN).
