@@ -27,6 +27,22 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'warn' | 'error' }>();
   const [fitSignal, setFitSignal] = useState(0);
   const [modbusOpen, setModbusOpen] = useState(false);
+  // menu de componentes recolhido (desktop), guardado neste navegador
+  const [libCollapsed, setLibCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('quadrolab:library:collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const collapseLibrary = (v: boolean) => {
+    setLibCollapsed(v);
+    try {
+      localStorage.setItem('quadrolab:library:collapsed', v ? '1' : '0');
+    } catch {
+      /* sem armazenamento */
+    }
+  };
 
   // janelas auxiliares (IHM e editor do CLP): projeto, memória ao vivo e programas aplicados
   const channel = useRef<BroadcastChannel>(undefined);
@@ -282,7 +298,7 @@ export function App() {
   const faults = sim.frame?.faults ?? [];
 
   return (
-    <div className={`app ${drawer ? `drawer-${drawer}` : ''}`}>
+    <div className={`app ${drawer ? `drawer-${drawer}` : ''} ${libCollapsed ? 'lib-collapsed' : ''}`}>
       <header className="toolbar">
         <div className="brand">
           <span className="logo">▣</span>
@@ -359,7 +375,14 @@ export function App() {
       </header>
 
       <aside className="panel left">
-        <Library disabled={running} onAdd={addComponent} onInfo={(type) => setInfo({ type })} />
+        {libCollapsed && (
+          // faixa estreita no desktop: clicar reabre o menu (no celular o menu é uma gaveta e ignora isto)
+          <button className="library-rail" onClick={() => collapseLibrary(false)} title="Mostrar o menu de componentes" aria-label="Mostrar o menu de componentes">
+            <span aria-hidden>»</span>
+            <span className="library-rail-label">Componentes</span>
+          </button>
+        )}
+        <Library disabled={running} onAdd={addComponent} onInfo={(type) => setInfo({ type })} onCollapse={() => collapseLibrary(true)} />
       </aside>
 
       <main className="stage">

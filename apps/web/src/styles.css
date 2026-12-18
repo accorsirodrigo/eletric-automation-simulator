@@ -105,8 +105,25 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
 
 /* ------------------------------ biblioteca ------------------------------ */
 
-.library .search { width: 100%; margin-bottom: 8px; }
-.library h4 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.library-top { display: flex; gap: 6px; align-items: center; }
+.library .search { flex: 1; min-width: 0; width: 100%; }
+.library-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 2px; min-height: 20px; }
+.link-btn { background: none; border: 0; padding: 2px 0; color: var(--accent); font-size: 12px; cursor: pointer; }
+.link-btn:hover, .link-btn:focus-visible { text-decoration: underline; background: none; }
+.library h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.lib-section { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; padding: 4px 2px; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.lib-section:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.lib-section:disabled { cursor: default; opacity: 1; }
+.lib-section .chev { width: 12px; flex: none; }
+.lib-count { font-size: 11px; color: var(--muted); background: var(--panel-2); border-radius: 999px; padding: 0 7px; letter-spacing: 0; }
+/* menu inteiro recolhido (desktop): coluna vira uma faixa */
+.app.lib-collapsed { grid-template-columns: 40px 1fr 320px; }
+.library-rail { display: none; }
+.app.lib-collapsed .panel.left { padding: 0; overflow: hidden; }
+.app.lib-collapsed .panel.left .library { display: none; }
+.app.lib-collapsed .library-rail { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; border: 0; border-radius: 0; background: none; padding: 12px 0; color: var(--muted); cursor: pointer; }
+.app.lib-collapsed .library-rail:hover { background: var(--panel-2); color: var(--text); }
+.library-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 .lib-item { display: flex; gap: 6px; margin-bottom: 6px; }
 .lib-add { flex: 1; display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px 8px; min-width: 0; white-space: normal; }
 .lib-prefix { flex: none; min-width: 34px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: #0b1220; }
@@ -330,6 +347,12 @@ code { background: #0d1626; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .modal-backdrop { padding: 0; }
   /* no celular o modal já ocupa a tela e não há janelas soltas */
   .desktop-only { display: none !important; }
+  /* no celular o menu é uma gaveta: o recolhimento do menu inteiro não se aplica */
+  .app.lib-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .app.lib-collapsed .panel.left { padding: 12px; overflow-y: auto; }
+  .app.lib-collapsed .panel.left .library { display: block; }
+  .app.lib-collapsed .library-rail { display: none; }
+  .library-top .icon-btn { display: none; }
   .modal-actions { flex-wrap: nowrap; }
   .modal, .modal.wide { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .fault-banner { bottom: 70px; }

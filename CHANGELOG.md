@@ -2,6 +2,12 @@
 
 ## Não publicado
 
+### Menu de componentes recolhível
+
+- **Seções:** cada seção recolhe ou expande ao clicar no título, que mostra a quantidade de itens. Há também o atalho "Recolher todas / Expandir todas". Durante uma busca, as seções com resultado ficam abertas.
+- **Menu inteiro:** o botão « recolhe o menu para uma faixa estreita, liberando espaço para a bancada. Clicar na faixa reabre. No celular o menu continua sendo uma gaveta.
+- O estado fica salvo neste navegador.
+
 ### Editor do CLP: tamanho e janela própria
 
 - **A− / A+:** ajustam o tamanho do texto do ST e do desenho do Ladder.
