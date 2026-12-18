@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlcProgram, Project } from '@quadrolab/core';
+import type { McuFirmware, PlcProgram, Project } from '@quadrolab/core';
 import type { StateValue } from '@quadrolab/engine';
 import type { BridgeStatus, Frame, FromWorker, ToWorker } from './protocol';
 
@@ -15,6 +15,10 @@ export interface SimulationHandle {
   stop(): void;
   set(component: string, state: string, value: StateValue): void;
   program(component: string, program: PlcProgram): void;
+  /** Grava o firmware no microcontrolador com a simulação rodando (null = remove). */
+  firmware(component: string, firmware: McuFirmware | null): void;
+  /** Envia texto pela serial do microcontrolador. */
+  serialWrite(component: string, text: string): void;
   setSpeed(x: number): void;
   clearError(): void;
   bridge: BridgeStatus;
@@ -74,6 +78,8 @@ export function useSimulation(): SimulationHandle {
     }, []),
     set: useCallback((component, state, value) => send({ t: 'set', component, state, value }), []),
     program: useCallback((component, program) => send({ t: 'program', component, program }), []),
+    firmware: useCallback((component, firmware) => send({ t: 'firmware', component, firmware }), []),
+    serialWrite: useCallback((component, text) => send({ t: 'serial', component, text }), []),
     setSpeed: useCallback((x: number) => {
       setSpeedState(x);
       send({ t: 'speed', speed: x });

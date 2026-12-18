@@ -12,6 +12,8 @@ import {
   resolvePlcSystems,
   validateProject,
   type BoardClipboard,
+  type McuBehavior,
+  type McuFirmware,
   type PlcProgram,
   type Project,
   type RoutePoint,
@@ -33,6 +35,7 @@ import { InfoDialog } from './components/InfoDialog';
 import { Inspector } from './components/Inspector';
 import { Library } from './components/Library';
 import { PlcEditor } from './components/PlcEditor';
+import { McuDialog } from './components/McuDialog';
 import { ModbusPanel } from './components/ModbusPanel';
 import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
@@ -50,6 +53,9 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
   const [selection, setSelection] = useState<Selection>();
   const [info, setInfo] = useState<{ type: string; id?: string }>();
   const [programFor, setProgramFor] = useState<string>();
+  const [mcuFor, setMcuFor] = useState<string>();
+  /** Serial recebida de cada microcontrolador nesta simulação (monitor serial). */
+  const [serialLogs, setSerialLogs] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useState<Drawer>();
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'warn' | 'error' }>();
   const [fitSignal, setFitSignal] = useState(0);
@@ -347,6 +353,23 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
     sim.start(project);
   };
 
+  const applyFirmware = (id: string, firmware: McuFirmware | null) => {
+    update((d) => {
+      const c = d.components.find((x) => x.id === id)!;
+      if (firmware) c.firmware = firmware;
+      else delete c.firmware;
+    });
+    if (running) sim.firmware(id, firmware);
+    notify(firmware ? `Firmware ${firmware.name} gravado no ${id}${running ? ' (reiniciado)' : ''}.` : `Firmware removido do ${id}.`);
+  };
+
+  /** "Programa" na face/inspetor: editor do CLP ou janela do microcontrolador, conforme o behavior. */
+  const openProgram = (id: string) => {
+    const c = project.components.find((x) => x.id === id);
+    if (c && manifestOf(c.type).behaviors.some((b) => b.type === 'mcu')) setMcuFor(id);
+    else setProgramFor(id);
+  };
+
   const applyProgram = (id: string, program: PlcProgram) => {
     update((d) => { d.components.find((c) => c.id === id)!.program = program; });
     if (running) sim.program(id, program);
@@ -411,11 +434,27 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
     if (sim.error) notify(sim.error, 'error');
   }, [sim.error, notify]);
 
+  // monitor serial: acumula o texto novo de cada frame (limite por microcontrolador)
+  useEffect(() => {
+    const serial = sim.frame?.serial;
+    if (!serial || !Object.keys(serial).length) return;
+    setSerialLogs((prev) => {
+      const next = { ...prev };
+      for (const [id, text] of Object.entries(serial)) next[id] = ((next[id] ?? '') + text).slice(-32 * 1024);
+      return next;
+    });
+  }, [sim.frame]);
+  useEffect(() => {
+    if (running) setSerialLogs({});
+  }, [running]);
+
   // CLPs do projeto: no celular a face do CLP (com o botão Programa) costuma ficar fora da tela
   const plcIds = [...plcSystems.systems.keys()];
   const programComponent = programFor ? project.components.find((c) => c.id === programFor) : undefined;
   const programBehavior = programComponent ? plcSystems.systems.get(programComponent.id)?.behavior : undefined;
   const faults = sim.frame?.faults ?? [];
+  const mcuComponent = mcuFor ? project.components.find((c) => c.id === mcuFor) : undefined;
+  const mcuBehavior = mcuComponent ? manifestOf(mcuComponent.type).behaviors.find((b): b is McuBehavior => b.type === 'mcu') : undefined;
 
   return (
     <div className={`app ${drawer ? `drawer-${drawer}` : ''} ${libCollapsed ? 'lib-collapsed' : ''}`}>
@@ -524,6 +563,7 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
           states={states}
           potentials={sim.frame?.potentials}
           plc={sim.frame?.plc}
+          mcu={sim.frame?.mcu}
           plcSystems={plcSystems}
           faultComponents={faultComponents}
           running={running}
@@ -543,7 +583,7 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
           onConnect={connect}
           onControl={control}
           onInfo={(type, id) => setInfo({ type, id })}
-          onProgram={setProgramFor}
+          onProgram={openProgram}
           fitSignal={fitSignal}
         />
         {running && faults.length > 0 && (
@@ -572,7 +612,7 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
           onSelect={setSelection}
           wireStyle={wireStyle}
           onInfo={(type, id) => setInfo({ type, id })}
-          onProgram={setProgramFor}
+          onProgram={openProgram}
           onControl={control}
         />
         <p className="muted small save-status">{store.saveStatus}</p>
@@ -614,6 +654,21 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
           onApply={(p) => applyProgram(programComponent.id, p)}
           onClose={() => setProgramFor(undefined)}
           onPopout={(draft) => openPlcWindow(programComponent.id, draft)}
+        />
+      )}
+      {mcuComponent && mcuBehavior && (
+        <McuDialog
+          key={mcuComponent.id}
+          tag={mcuComponent.id}
+          behavior={mcuBehavior}
+          firmware={mcuComponent.firmware}
+          running={running}
+          status={sim.frame?.mcu[mcuComponent.id]}
+          serialLog={serialLogs[mcuComponent.id] ?? ''}
+          onFirmware={(fw) => applyFirmware(mcuComponent.id, fw)}
+          onSend={(t) => sim.serialWrite(mcuComponent.id, t)}
+          onClearLog={() => setSerialLogs((prev) => ({ ...prev, [mcuComponent.id]: '' }))}
+          onClose={() => setMcuFor(undefined)}
         />
       )}
       {modbusOpen && (

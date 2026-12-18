@@ -94,7 +94,20 @@ interface PlcController {
 }
 
 /** Como um pino de microcontrolador age na rede depois da última fatia de E/S. */
-type McuDrive = PinMode | 'pwm';
+export type McuDrive = PinMode | 'pwm';
+
+/** Situação de um microcontrolador para a UI (ver Simulation.mcuStatus). */
+export interface McuStatus {
+  /** Nome do firmware carregado (null = sem firmware). */
+  firmware: string | null;
+  /** Firmware inválido (mensagem). */
+  error: string | null;
+  running: boolean;
+  /** Tempo do chip desde o último reset, em ms. */
+  timeMs: number;
+  /** Por borne: como o pino age e o duty médio (PWM). */
+  pins: Record<string, { drive: McuDrive; duty: number }>;
+}
 
 /** Microcontrolador emulado de uma instância (behavior mcu). */
 interface McuController {
@@ -597,13 +610,7 @@ export class Simulation {
   }
 
   /** Situação de um microcontrolador para a UI. */
-  mcuStatus(component: string): {
-    firmware: string | null;
-    error: string | null;
-    running: boolean;
-    timeMs: number;
-    pins: Record<string, { drive: McuDrive; duty: number }>;
-  } {
+  mcuStatus(component: string): McuStatus {
     const m = this.mcus.get(component);
     if (!m) throw new Error(`${component} não é um microcontrolador`);
     const pins: Record<string, { drive: McuDrive; duty: number }> = {};

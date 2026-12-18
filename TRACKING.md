@@ -79,7 +79,8 @@ A5 — web (`apps/web`). Pontos de partida:
 - **A1 bloqueado:** baixar e executar o avr-gcc (binário de terceiros) na VM foi barrado pelo auto mode
   do app Claude. Opções: (a) o usuário compila os `.ino` de `packages/mcu/fixtures/` na Arduino IDE
   (*Sketch → Exportar binário compilado*) e salva os `.hex` ao lado; (b) o usuário autoriza rodar o
-  toolchain na VM; (c) outro agente com toolchain local gera. Aguardando decisão do usuário.
+  toolchain na VM; (c) outro agente com toolchain local gera. **Decisão do usuário (2026-12-18): seguir sem
+  os `.hex` por enquanto e pensar depois em como adicionar.** A5/A6 não dependem deles (exemplos ficam para depois).
 - **relay-module-5v-1ch (ativo em nível alto) declara 70 mA no IN.** Ligado direto num pino do Arduino dá
   aviso de sobrecarga (20 mA). No real o IN passa por transistor (~2–5 mA) e a bobina puxa do VCC. Decidir com o
   usuário: baixar o `currentMa` do IN (perde o orçamento da fonte) ou modelar a bobina no VCC. O módulo novo
