@@ -1,4 +1,4 @@
-# ADR 0007 — Processos simulados e memórias REAL (MD)
+# ADR 0010 — Processos simulados e memórias REAL (MD)
 
 ## Contexto
 Para treinar malhas fechadas (nível, temperatura) a bancada precisava de um processo físico que respondesse ao comando do CLP. Até a F5.5 a "malha" era fechada ligando a AQ direto na AI ou ajustando um simulador de sinal à mão. Também faltava REAL em memória: ganhos e setpoints com decimais exigiam escalar por 10/100 numa MW INT16. Restrições: engine e UI não conhecem tipos de componente; engine determinística em tempo virtual (`advance(ms)`).

@@ -1,4 +1,4 @@
-# ADR 0007 — Temporizadores declarativos em tempo virtual
+# ADR 0009 — Temporizadores declarativos em tempo virtual
 
 **Status:** aceito · 2026-12-18
 

@@ -19,11 +19,11 @@
 - **Fallback** para localStorage quando o IndexedDB não está disponível (ex.: alguns modos privados); `?storage=localstorage` força o fallback.
 - Janelas da IHM (`#hmi`) e do editor do CLP (`#plc=<tag>`) recebem o projeto ao vivo pelo BroadcastChannel e, sem a principal aberta, leem o projeto atual do armazenamento.
 - **PWA offline:** manifest com ícones, service worker gerado no build (sem dependências novas) com pré-cache do app inteiro; funciona sem internet depois da primeira visita, na raiz e no subcaminho do GitHub Pages. Aviso **Nova versão disponível — Recarregar** e botão **⤓ Instalar** quando o navegador oferece.
-- Testes do repositório de projetos (memória e localStorage, migração, cota estourada) em `apps/web/test`. ADR 0007.
+- Testes do repositório de projetos (memória e localStorage, migração, cota estourada) em `apps/web/test`. ADR 0008.
 
 ### Temporizadores e relé térmico por tempo (F3)
 
-- **Behavior `timer`** na engine, em tempo virtual: modos `on-delay` (TON), `off-delay` (TOF) e `pulse` (TP); condição = E de estados boolean; tempo fixo (`presetMs`) ou ajustável por instância (`presetState` + `presetUnit`); tempo decorrido em `elapsed`; `latch` para disparo com rearme manual. Vencimentos são eventos no instante exato de `advance`, então vários passos pequenos dão o mesmo resultado que um grande. ADR 0007.
+- **Behavior `timer`** na engine, em tempo virtual: modos `on-delay` (TON), `off-delay` (TOF) e `pulse` (TP); condição = E de estados boolean; tempo fixo (`presetMs`) ou ajustável por instância (`presetState` + `presetUnit`); tempo decorrido em `elapsed`; `latch` para disparo com rearme manual. Vencimentos são eventos no instante exato de `advance`, então vários passos pequenos dão o mesmo resultado que um grande. ADR 0009.
 - **Componentes novos:** relé temporizador 24 Vcc com retardo na energização (`timer-relay-24vdc-on-delay`) e na desenergização (`timer-relay-24vdc-off-delay`), bornes A1/A2 e contato 15-16/18, ajuste de 0,5 a 60 s.
 - **Relé térmico 1.2.0:** "Sobrecarga simulada" + "Tempo de disparo" (1–60 s). Desarma sozinho após o tempo, fica desarmado até o rearme (desligar o TRIP). O TRIP manual continua igual e projetos antigos não mudam (sobrecarga desligada por padrão). A simulação não calcula corrente: a sobrecarga é um comando do usuário (ver ficha).
 - **Bancada:** a face de qualquer componente com `timer` mostra decorrido/ajuste e uma barra de progresso; a altura da face cresce com os controles.
@@ -52,7 +52,7 @@
 
 ### Processos simulados e REAL em memória (F6)
 
-- **Behaviors novos na engine** (genéricos, por manifesto): `process` (integrador ou 1ª ordem, integrado em subpassos fixos de 50 ms do tempo virtual, determinístico com `advance` fracionado), `analog-transmitter` (estado number → 0–10 V / 4–20 mA) e `threshold` (estado number → boolean com histerese; limiar fixo ou ajustável). Ver ADR 0007.
+- **Behaviors novos na engine** (genéricos, por manifesto): `process` (integrador ou 1ª ordem, integrado em subpassos fixos de 50 ms do tempo virtual, determinístico com `advance` fracionado), `analog-transmitter` (estado number → 0–10 V / 4–20 mA) e `threshold` (estado number → boolean com histerese; limiar fixo ou ajustável). Ver ADR 0010.
 - **Componentes novos** (categoria Processos): `process-tank-pump-24vdc` (bomba e válvula de saída 24 Vcc, consumo ajustável), `process-tank-valve-4-20ma` (válvula de entrada proporcional 4–20 mA) e `process-oven-24vdc` (resistência por SSR 24 Vcc ou 0–10 V, termostato reversível ajustável). Todos com chaves/transmissor e face genérica com barra, limiares e estados.
 - **CLP: memórias REAL `MD0..MD15`** (`memoryReals` no manifesto) em ST e Ladder (MOVE, matemática, LIMIT, SCALE, comparação, operandos e saída do PID), no monitor do Inspector e no Modbus como float32 em holding registers 100–131 (40101–40132), leitura/escrita. `plc-generic-4di4do` 1.3.0. Programas existentes não mudam.
 - Valor inicial do processo (nível, temperatura) pode ser definido por instância (`"states": { "level": 30 }`).

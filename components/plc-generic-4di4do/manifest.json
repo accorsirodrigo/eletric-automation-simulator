@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "plc-generic-4di4do",
   "name": "CLP genérico 24 Vcc (4 DI / 4 DO / 2 AI)",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "category": "Automação",
   "prefix": "PLC",
   "description": "Controlador lógico programável. Lê as entradas, executa as redes Ladder e atualiza as saídas virtuais.",

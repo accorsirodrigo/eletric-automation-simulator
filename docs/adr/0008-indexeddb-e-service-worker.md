@@ -1,4 +1,4 @@
-# ADR 0007 — Projetos em IndexedDB e PWA offline sem dependências
+# ADR 0008 — Projetos em IndexedDB e PWA offline sem dependências
 
 ## Contexto
 O app guardava um único autosave em `localStorage` (`quadrolab:project:v1`): limite de ~5 MB por origem, gravação síncrona (trava a UI em projetos grandes) e nenhuma lista de projetos. Além disso, o site só funcionava com rede na primeira carga de cada visita, contrariando o princípio local-first. As janelas auxiliares (`#hmi`, `#plc=<tag>`) liam o projeto dessa mesma chave.

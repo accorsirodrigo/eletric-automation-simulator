@@ -114,7 +114,7 @@ Valores de referência nos manifestos do repositório (aproximados, didáticos):
 
 ## Processos simulados
 
-O behavior `process` guarda uma variável física (nível, temperatura, pressão) num estado number **calculado** e a integra no tempo virtual, em subpassos fixos de 50 ms numa grade absoluta (resultado idêntico com `advance` em pedaços ou de uma vez — ver [ADR 0007](adr/0007-processos-simulados.md)).
+O behavior `process` guarda uma variável física (nível, temperatura, pressão) num estado number **calculado** e a integra no tempo virtual, em subpassos fixos de 50 ms numa grade absoluta (resultado idêntico com `advance` em pedaços ou de uma vez — ver [ADR 0010](adr/0010-processos-simulados.md)).
 
 - `integrator`: `x' = Σ gain·f` (unidade/s). Ex.: tanque — bomba `+4`, válvula de saída `−3`.
 - `first-order`: `τ·x' = (base + Σ gain·f) − x`, solução exata por subpasso (estável, sem oscilação). Ex.: forno — `base` 25 °C, resistência `+300`, `timeConstantS` 60.
