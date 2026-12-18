@@ -1,0 +1,334 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "driver-uln2003",
+  "name": "Driver ULN2003 (7 canais)",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "K",
+  "description": "Driver Darlington de 7 canais com saídas em coletor aberto: cada entrada de 5 V liga uma saída que absorve corrente para o GND, acionando cargas de 12/24 V (relés, solenoides, sinaleiros).",
+  "terminals": [
+    {
+      "id": "IN1",
+      "role": "coil",
+      "description": "Entrada do canal 1 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.111,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN2",
+      "role": "coil",
+      "description": "Entrada do canal 2 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.222,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN3",
+      "role": "coil",
+      "description": "Entrada do canal 3 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN4",
+      "role": "coil",
+      "description": "Entrada do canal 4 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.444,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN5",
+      "role": "coil",
+      "description": "Entrada do canal 5 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.556,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN6",
+      "role": "coil",
+      "description": "Entrada do canal 6 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "IN7",
+      "role": "coil",
+      "description": "Entrada do canal 7 — +5 V em relação ao GND liga o canal. Outra tensão gera falha.",
+      "position": {
+        "x": 0.778,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "GND",
+      "role": "power",
+      "description": "Terra comum — 0 V da lógica e retorno das cargas: une o GND do 5 V com o M do 24 V.",
+      "position": {
+        "x": 0.889,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "OUT1",
+      "role": "contact",
+      "description": "Saída do canal 1 — Coletor aberto: com o canal ligado, conecta OUT1 ao GND (absorve corrente). A carga vai entre o +24 V e OUT1.",
+      "position": {
+        "x": 0.111,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT2",
+      "role": "contact",
+      "description": "Saída do canal 2 — Coletor aberto: com o canal ligado, conecta OUT2 ao GND (absorve corrente). A carga vai entre o +24 V e OUT2.",
+      "position": {
+        "x": 0.222,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT3",
+      "role": "contact",
+      "description": "Saída do canal 3 — Coletor aberto: com o canal ligado, conecta OUT3 ao GND (absorve corrente). A carga vai entre o +24 V e OUT3.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT4",
+      "role": "contact",
+      "description": "Saída do canal 4 — Coletor aberto: com o canal ligado, conecta OUT4 ao GND (absorve corrente). A carga vai entre o +24 V e OUT4.",
+      "position": {
+        "x": 0.444,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT5",
+      "role": "contact",
+      "description": "Saída do canal 5 — Coletor aberto: com o canal ligado, conecta OUT5 ao GND (absorve corrente). A carga vai entre o +24 V e OUT5.",
+      "position": {
+        "x": 0.556,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT6",
+      "role": "contact",
+      "description": "Saída do canal 6 — Coletor aberto: com o canal ligado, conecta OUT6 ao GND (absorve corrente). A carga vai entre o +24 V e OUT6.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "OUT7",
+      "role": "contact",
+      "description": "Saída do canal 7 — Coletor aberto: com o canal ligado, conecta OUT7 ao GND (absorve corrente). A carga vai entre o +24 V e OUT7.",
+      "position": {
+        "x": 0.778,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "COM",
+      "role": "power",
+      "description": "Diodos de roda livre — Ligue no + da tensão das cargas (ex.: +24 V) para proteger o driver de cargas indutivas. Só físico na simulação.",
+      "position": {
+        "x": 0.889,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "ch1",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 1"
+    },
+    {
+      "id": "ch2",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 2"
+    },
+    {
+      "id": "ch3",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 3"
+    },
+    {
+      "id": "ch4",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 4"
+    },
+    {
+      "id": "ch5",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 5"
+    },
+    {
+      "id": "ch6",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 6"
+    },
+    {
+      "id": "ch7",
+      "type": "boolean",
+      "default": false,
+      "label": "Canal 7"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "IN1",
+        "GND"
+      ],
+      "state": "ch1",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT1",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch1"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN2",
+        "GND"
+      ],
+      "state": "ch2",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT2",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch2"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN3",
+        "GND"
+      ],
+      "state": "ch3",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT3",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch3"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN4",
+        "GND"
+      ],
+      "state": "ch4",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT4",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch4"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN5",
+        "GND"
+      ],
+      "state": "ch5",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT5",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch5"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN6",
+        "GND"
+      ],
+      "state": "ch6",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT6",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch6"
+    },
+    {
+      "type": "load",
+      "terminals": [
+        "IN7",
+        "GND"
+      ],
+      "state": "ch7",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "OUT7",
+        "GND"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "ch7"
+    }
+  ],
+  "appearance": {
+    "widthMm": 40,
+    "heightMm": 40,
+    "mount": "free",
+    "bodyColor": "#263238"
+  }
+}

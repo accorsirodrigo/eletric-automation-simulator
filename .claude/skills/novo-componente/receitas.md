@@ -149,6 +149,13 @@ Estado `actuated` (`momentary`, label "Atuado"), `contact` `13`/`14` NA e `21`/`
   Cargas com `ratedVoltage: 220` ligam entre L e N. Uma carga de 24 V ligada nela gera falha de tensão e não liga.
 - **Trifásica:** `three-phase-source` com `phases: ["L1","L2","L3"]`, `voltage` e `frequency`, como a `three-phase-supply-380vac`. Só motores trifásicos (`three-phase-load`) consomem dela.
 
+## Eletrônica de interface (5 V ↔ 24 V)
+
+Já existem e servem de modelo: `power-supply-5vdc`, `relay-module-5v-1ch`, `interface-relay-24vdc-1co`, `optocoupler-24v-to-5v`, `optocoupler-5v-to-24v` e `driver-uln2003` (categoria "Eletrônica de interface", prefixo `K`).
+- Opto, relé e ULN são `load` na entrada, com o `ratedVoltage` do lado que comanda, mais `contact` na saída.
+- Para circuitos com 5 V e 24 V, a referência comum é unir GND e M.
+- Limite de corrente e polaridade ainda não são verificados: deixe isso claro na ficha.
+
 ## Borne / barramento
 
 ```json

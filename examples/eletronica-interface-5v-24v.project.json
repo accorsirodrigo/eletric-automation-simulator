@@ -1,0 +1,428 @@
+{
+  "formatVersion": 1,
+  "name": "Eletrônica de interface · 5 V ↔ 24 V (opto, relés, ULN2003)",
+  "components": [
+    {
+      "id": "G24",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 40,
+        "y": 60
+      }
+    },
+    {
+      "id": "G5",
+      "type": "power-supply-5vdc",
+      "position": {
+        "x": 180,
+        "y": 60
+      }
+    },
+    {
+      "id": "S1",
+      "type": "pushbutton-no",
+      "position": {
+        "x": 340,
+        "y": 60
+      }
+    },
+    {
+      "id": "S2",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 480,
+        "y": 60
+      }
+    },
+    {
+      "id": "S3",
+      "type": "toggle-switch-no",
+      "position": {
+        "x": 620,
+        "y": 60
+      }
+    },
+    {
+      "id": "U1",
+      "type": "optocoupler-5v-to-24v",
+      "position": {
+        "x": 40,
+        "y": 300
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 180,
+        "y": 290
+      },
+      "program": {
+        "language": "st",
+        "source": "(* Sinal de 5 V chega isolado em I0 pelo optoacoplador U1;\n   Q0 aciona o relé de interface K1, cujo contato seco acende H1. *)\nQ0 := I0;\n"
+      }
+    },
+    {
+      "id": "K1",
+      "type": "interface-relay-24vdc-1co",
+      "position": {
+        "x": 520,
+        "y": 300
+      }
+    },
+    {
+      "id": "U2",
+      "type": "driver-uln2003",
+      "position": {
+        "x": 660,
+        "y": 300
+      }
+    },
+    {
+      "id": "K2",
+      "type": "relay-module-5v-1ch",
+      "position": {
+        "x": 950,
+        "y": 300
+      }
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "position": {
+        "x": 520,
+        "y": 560
+      }
+    },
+    {
+      "id": "H2",
+      "type": "pilot-lamp-24vdc-yellow",
+      "position": {
+        "x": 690,
+        "y": 560
+      }
+    },
+    {
+      "id": "H3",
+      "type": "pilot-lamp-24vdc-red",
+      "position": {
+        "x": 950,
+        "y": 560
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "U1",
+        "terminal": "A"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "U1",
+        "terminal": "K"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "U1",
+        "terminal": "C"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "U1",
+        "terminal": "E"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I0"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#22c55e"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "K1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "11"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "K1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "S2",
+        "terminal": "13"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "S2",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "U2",
+        "terminal": "IN1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "U2",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w17",
+      "from": {
+        "component": "U2",
+        "terminal": "COM"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w18",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "H2",
+        "terminal": "X1"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w19",
+      "from": {
+        "component": "H2",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "U2",
+        "terminal": "OUT1"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w20",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "S3",
+        "terminal": "13"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w21",
+      "from": {
+        "component": "S3",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K2",
+        "terminal": "IN"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w22",
+      "from": {
+        "component": "K2",
+        "terminal": "GND"
+      },
+      "to": {
+        "component": "G5",
+        "terminal": "GND"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w23",
+      "from": {
+        "component": "G5",
+        "terminal": "5V"
+      },
+      "to": {
+        "component": "K2",
+        "terminal": "VCC"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w24",
+      "from": {
+        "component": "G24",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "K2",
+        "terminal": "COM"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w25",
+      "from": {
+        "component": "K2",
+        "terminal": "NO"
+      },
+      "to": {
+        "component": "H3",
+        "terminal": "X1"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w26",
+      "from": {
+        "component": "H3",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "G24",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    }
+  ]
+}

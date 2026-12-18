@@ -1,0 +1,84 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "optocoupler-5v-to-24v",
+  "name": "Optoacoplador 5 V → 24 V",
+  "version": "1.0.0",
+  "category": "Eletrônica de interface",
+  "prefix": "K",
+  "description": "Isolador óptico: o LED de entrada (5 V entre A e K) liga o fototransistor de saída, que conduz entre C e E. Entrada e saída ficam galvanicamente isoladas.",
+  "terminals": [
+    {
+      "id": "A",
+      "role": "coil",
+      "description": "Anodo da entrada — +5 V em relação ao K acende o LED interno. Outra tensão gera falha.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "K",
+      "role": "coil",
+      "description": "Catodo da entrada — Referência (0 V) do lado da entrada.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "C",
+      "role": "contact",
+      "description": "Coletor da saída — Lado de 24 V: ligue +24 V em C e E numa entrada do CLP (ou numa bobina de relé de interface).",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "E",
+      "role": "contact",
+      "description": "Emissor da saída — Conduz com C enquanto a entrada está ativa.",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "active",
+      "type": "boolean",
+      "default": false,
+      "label": "Entrada ativa"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "A",
+        "K"
+      ],
+      "state": "active",
+      "ratedVoltage": 5
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "E"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "active"
+    }
+  ],
+  "appearance": {
+    "widthMm": 12,
+    "heightMm": 80,
+    "mount": "din-rail",
+    "bodyColor": "#5a6672",
+    "indicatorState": "active",
+    "indicatorColor": "#38c172"
+  }
+}
