@@ -7,7 +7,8 @@
 
 ## Frente atual: F7.1 — Arduino Uno (emulação AVR)
 
-- **Branch:** `feat/f7-1-arduino` (saiu da `main` em `b4bba99`).
+- **Branch:** `feat/f7-1-arduino` → **mergeada na `main`** (PR #22, merge `ccd7bec`, deploy ok em 2026-12-18).
+  Continuação (exemplos/pendências): branch `feat/f7-1-exemplos`.
 - **Pedido do usuário (Accorsi), 2026-12-18:** começar o Arduino; código feito no PC dele
   (`E:\private\web-eletric-sim`), não mais só na nuvem; manter este tracking; pode abrir branch,
   fazer push, merge, rebase da main etc.
@@ -38,7 +39,7 @@
       (LED L/D13, TX/RX, alimentação, duty PWM), monitor serial, worker com orçamento de ciclos.
 - [~] **A6** (docs ✅; exemplo e medição em celular pendentes — dependem dos `.hex`) Exemplo `examples/arduino-*.project.json`, docs (README, COMPONENT-SDK, ROADMAP,
       CHANGELOG), verificação no navegador e desempenho.
-- [ ] **A7** PR para `main`, merge, conferir deploy do GitHub Pages.
+- [x] **A7** PR para `main`, merge, conferir deploy do GitHub Pages. (PR #22)
 
 ### Decisões tomadas (com motivo)
 
@@ -62,10 +63,15 @@
 
 ### Próximo passo
 
-A7 — PR `feat/f7-1-arduino` → `main` e merge (autorizado pelo usuário), conferir o deploy do GitHub Pages.
-Depois, com os `.hex` (ver Pendências/A1): commitar os `.hex` ao lado dos `.ino`, criar
-`examples/arduino-*.project.json` (o `firmware` vai embutido no projeto), oferecer os firmwares de exemplo
-no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e medir desempenho num celular.
+Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir (ver Pendências):
+1. **`.hex` dos exemplos:** commitar `packages/mcu/fixtures/<sketch>/<sketch>.hex`; criar
+   `examples/arduino-*.project.json` com o `firmware` embutido; lista de "firmwares de exemplo" no
+   `McuDialog` (importar os `.hex` com `?raw` no Vite); testes da engine com os sketches reais.
+2. **`relay-module-5v-1ch`:** decidir os 70 mA no IN.
+3. **Desempenho em celular:** abrir um projeto com Arduino num celular de entrada e ver o "simulando · X s"
+   acompanhar o relógio (meta ≥ 0,5×).
+4. Ideias anotadas: rótulo do botão RESET na face (hoje aparece "Pressionar", texto genérico de momentary);
+   Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
 
 ### Pendências / dúvidas em aberto
 
@@ -85,6 +91,8 @@ no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: PR #22 mergeado (`ccd7bec`), deploy do GitHub Pages ok. O `package-lock.json` precisou
+  das dependências de workspace novas (`@quadrolab/mcu` no engine e no web) — sem isso o `npm ci` falha.
 - 2026-12-18 — Claude: A5 pronto e docs do A6. Web: protocolo/worker/useSimulation com `firmware`/`serial` e
   `frame.mcu`/`frame.serial`; `components/McuDialog.tsx` (carregar/remover .hex com validação, monitor serial,
   pinos em uso); `McuFace` no Device.tsx (genérico por behavior `mcu`); botão "Firmware · Serial" no Inspector;
