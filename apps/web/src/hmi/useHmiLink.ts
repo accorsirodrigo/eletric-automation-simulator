@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HmiConfig, HmiScreen, HmiTag } from '@quadrolab/core';
 import { decodeTag, encodeWrite, planReads, sliceFor, tagKey, type ResolvedTag } from '@quadrolab/hmi';
 import { BRIDGE_PROTOCOL_VERSION, type BridgeToBrowser, type HmiModbusRequest } from '@quadrolab/modbus';
+import { bridgeUnreachableMessage } from '../sim/bridge-hint';
 
 export type LinkState = 'connecting' | 'online' | 'offline';
 
@@ -65,7 +66,7 @@ export function useHmiLink(url: string, cfg: HmiConfig | undefined, screen: HmiS
       s.onclose = () => {
         if (!alive) return;
         setState('offline');
-        setLastError('Bridge não encontrado — rode `npm run bridge`.');
+        setLastError(bridgeUnreachableMessage());
         pending.current.forEach((r, id) => r({ t: 'mb-result', id, error: 'desconectado' }));
         pending.current.clear();
         retry = setTimeout(open, 2000);

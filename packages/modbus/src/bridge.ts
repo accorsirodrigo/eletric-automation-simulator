@@ -18,12 +18,27 @@ export interface ModbusBridgeOptions {
   modbusPort?: number;
   wsHost?: string;
   wsPort?: number;
-  /** Origens extras permitidas para a aba (além de localhost/127.0.0.1). */
+  /**
+   * Origens extras permitidas para a aba (além de localhost/127.0.0.1), ex.: o app publicado
+   * no GitHub Pages. Aceita a URL completa: só esquema + host + porta são comparados.
+   */
   allowedOrigins?: string[];
   log?: (line: string) => void;
 }
 
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** "https://user.github.io/repo/" → "https://user.github.io" (o navegador envia só a origem). */
+export function normalizeOrigin(value: string): string {
+  const v = value.trim();
+  try {
+    const u = new URL(v);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error();
+    return u.origin;
+  } catch {
+    throw new Error(`origem inválida em --allow-origin: "${value}" (use algo como https://usuario.github.io)`);
+  }
+}
 
 export class ModbusBridge {
   private readonly model: ImageDataModel;
@@ -42,9 +57,9 @@ export class ModbusBridge {
       modbusPort: BRIDGE_MODBUS_PORT,
       wsHost: '127.0.0.1',
       wsPort: BRIDGE_WS_PORT,
-      allowedOrigins: [],
       log: () => undefined,
       ...options,
+      allowedOrigins: (options.allowedOrigins ?? []).map(normalizeOrigin),
     };
     this.model = new ImageDataModel((w) => this.forward(w));
     this.server = new ModbusTcpServer(this.model, {
@@ -61,13 +76,23 @@ export class ModbusBridge {
     });
   }
 
+  /** Origens extras aceitas (normalizadas). */
+  get allowedOrigins(): readonly string[] {
+    return this.opts.allowedOrigins;
+  }
+
   async start(): Promise<{ modbus: { host: string; port: number }; ws: { host: string; port: number } }> {
     const addr = await this.server.listen();
     this.modbusPort = addr.port;
     this.wss = new WebSocketServer({
       host: this.opts.wsHost,
       port: this.opts.wsPort,
-      verifyClient: ({ origin }: { origin?: string }) => !origin || origin === 'null' || LOCAL_ORIGIN.test(origin) || this.opts.allowedOrigins.includes(origin),
+      verifyClient: ({ origin }: { origin?: string }) => {
+        const ok = !origin || origin === 'null' || LOCAL_ORIGIN.test(origin) || this.opts.allowedOrigins.includes(origin);
+        // segurança: uma página qualquer aberta no navegador não pode comandar o CLP pelo bridge
+        if (!ok) this.opts.log(`[ws] conexão recusada da origem ${origin}. Para permitir essa página: npm run bridge -- --allow-origin ${origin}`);
+        return ok;
+      },
     });
     await new Promise<void>((resolve, reject) => {
       this.wss!.once('listening', () => resolve());

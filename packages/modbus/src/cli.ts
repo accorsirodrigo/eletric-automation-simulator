@@ -5,7 +5,9 @@
  *   run <projeto.json>     roda o projeto sem interface (headless) e expõe no Modbus
  *
  * Opções: --port 5020  --host 127.0.0.1  --ws-port 5021  --components ./components  -v
+ *         --allow-origin <url>   (bridge) aceita a interface publicada fora do localhost; pode repetir
  *   npm run bridge
+ *   npm run bridge -- --allow-origin https://accorsirodrigo.github.io
  *   npm run modbus -- run examples/clp-st-partida-alarme.project.json --host 0.0.0.0
  */
 import { resolve } from 'node:path';
@@ -91,17 +93,24 @@ async function runHeadless(path: string) {
 }
 
 async function runBridge() {
-  const bridge = new ModbusBridge({
-    modbusHost: values.host,
-    modbusPort: Number(values.port),
-    wsPort: Number(values['ws-port']),
-    allowedOrigins: values['allow-origin'],
-    log: (l) => console.log(l),
-  });
+  let bridge: ModbusBridge;
+  try {
+    bridge = new ModbusBridge({
+      modbusHost: values.host,
+      modbusPort: Number(values.port),
+      wsPort: Number(values['ws-port']),
+      allowedOrigins: values['allow-origin'],
+      log: (l) => console.log(l),
+    });
+  } catch (e) {
+    console.error((e as Error).message); // ex.: --allow-origin inválido
+    process.exit(1);
+  }
   const a = await bridge.start();
   console.log(`\nQuadroLab Modbus bridge`);
   console.log(`  Modbus TCP para o seu software:  ${a.modbus.host}:${a.modbus.port}`);
   console.log(`  WebSocket para a interface web:  ws://${a.ws.host}:${a.ws.port}`);
+  console.log(`  Interface aceita de:             localhost${bridge.allowedOrigins.map((o) => `, ${o}`).join('')}`);
   console.log(`\nNa interface: botão "Modbus" → Conectar. Depois ▶ Simular.`);
   console.log(`Sem aba conectada ou com a simulação parada, o Modbus responde exceção 0x0B.\nCtrl+C para sair.\n`);
   const shutdown = async () => {
@@ -116,6 +125,6 @@ if (command === 'bridge') await runBridge();
 else if (command === 'run' && projectPath) await runHeadless(projectPath);
 else if (command && command.endsWith('.json')) await runHeadless(command); // compatível com o uso antigo
 else {
-  console.error('Uso:\n  modbus bridge [--port 5020] [--ws-port 5021] [--host 127.0.0.1]\n  modbus run <projeto.json> [--port 5020] [--host 0.0.0.0] [-v]');
+  console.error('Uso:\n  modbus bridge [--port 5020] [--ws-port 5021] [--host 127.0.0.1] [--allow-origin https://usuario.github.io]\n  modbus run <projeto.json> [--port 5020] [--host 0.0.0.0] [-v]');
   process.exit(1);
 }

@@ -17,6 +17,11 @@
 
 - **Esquema elétrico:** os pontos de I/O dos módulos de expansão passam a mostrar o endereço do programa (numeração contínua: borne I0 do DI8 no slot 1 = **I4**), com o borne físico ao lado. Antes aparecia o endereço local do manifesto, que se confundia com as entradas da CPU.
 
+### Bridge Modbus
+
+- `--allow-origin` documentado na ajuda e em docs/MODBUS.md, para usar a interface publicada (GitHub Pages) com o bridge local. Aceita a URL completa, que é normalizada para a origem, e recusa valores inválidos.
+- O bridge informa no terminal cada página recusada, com o comando para liberá-la. A interface (painel Modbus e IHM) mostra o comando com a sua própria origem quando não está em `localhost`.
+
 ## Não lançado — Exportar esquema elétrico (F5.3)
 
 - **Esquema elétrico em SVG** gerado do quadro montado (generateSchematicSvg em @quadrolab/core), com botões **Esquema** (SVG) e **PDF** (impressão A3) na barra:

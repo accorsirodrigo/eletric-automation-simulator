@@ -27,6 +27,19 @@ Detalhes:
 - A versão hospedada da interface (fora da sua máquina) não consegue falar com o bridge, porque o navegador bloqueia. Rode a interface localmente.
 - Só uma aba fica conectada por vez; a mais recente assume o bridge.
 
+### Interface publicada (GitHub Pages) com o bridge local
+
+Por segurança, o bridge só aceita a interface vinda de `localhost`, para que uma página qualquer aberta no navegador não comande o CLP. Para usar o app publicado com o bridge na sua máquina, libere a origem dele:
+
+```
+npm run bridge -- --allow-origin https://accorsirodrigo.github.io
+```
+
+- Pode colar a URL completa: só esquema + host + porta contam. A opção pode ser repetida.
+- O bridge escreve no terminal a origem de cada página recusada, já com o comando para liberar. A interface também mostra o comando com a origem dela.
+- O navegador pode pedir permissão para a página acessar a rede local ou os apps deste dispositivo. É preciso permitir.
+- Ambientes que bloqueiam a conexão por conta própria, como a prévia publicada no claude.ai, não funcionam com o bridge. Nesses casos, rode a interface localmente com `npm run dev`.
+
 ## Unit IDs
 
 | Equipamento | Unit ID padrão | Configuração |
