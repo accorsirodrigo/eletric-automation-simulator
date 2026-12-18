@@ -10,6 +10,7 @@
  * uma "trilha" vertical entre os barramentos). Desmembrado (IEC 61082): bobina e contatos do
  * mesmo dispositivo aparecem separados, com referência cruzada `folha.coluna`.
  */
+import { resolvePlcSystems } from './plc-system';
 import type { ComponentManifest, Project } from './types';
 
 export interface SchematicRegistry {
@@ -127,6 +128,16 @@ function build(project: Project, registry: SchematicRegistry) {
     }
   }
 
+  // endereço do programa de cada ponto de I/O: módulos de expansão usam a numeração
+  // contínua da CPU (borne I0 do DI8 no slot 1 → I4), não o endereço local do manifesto
+  const globalAddr = new Map<string, string>();
+  for (const sys of resolvePlcSystems(project, registry).systems.values()) {
+    for (const p of [...sys.digitalInputs, ...sys.digitalOutputs, ...sys.analogInputs, ...sys.analogOutputs]) {
+      globalAddr.set(key(p.component, p.local), p.address);
+    }
+  }
+  const addr = (component: string, local: string) => globalAddr.get(key(component, local)) ?? local;
+
   const elems: Elem[] = [];
   const sources: Source[] = [];
   const cpuNegative = new Map<string, string>();
@@ -208,20 +219,20 @@ function build(project: Project, registry: SchematicRegistry) {
           const pos = n(b.supply.positive);
           const neg = n(b.supply.negative);
           mk({ device: c.id, kind: 'io', pins: `${b.supply.positive}-${b.supply.negative}`, text: 'alim.', a: [pos], b: [neg] }, order);
-          b.digitalInputs.forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.001 * (i + 1)));
-          b.digitalOutputs.forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [pos], b: [n(d.terminal)], require: n(d.terminal) }, order + 0.01 + 0.001 * (i + 1)));
-          (b.analogInputs ?? []).forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.02 + 0.001 * (i + 1)));
-          (b.analogOutputs ?? []).forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.03 + 0.001 * (i + 1)));
+          b.digitalInputs.forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.001 * (i + 1)));
+          b.digitalOutputs.forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [pos], b: [n(d.terminal)], require: n(d.terminal) }, order + 0.01 + 0.001 * (i + 1)));
+          (b.analogInputs ?? []).forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.02 + 0.001 * (i + 1)));
+          (b.analogOutputs ?? []).forEach((d, i) => mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [neg], require: n(d.terminal) }, order + 0.03 + 0.001 * (i + 1)));
           break;
         }
         case 'plc-expansion': {
           const cpuNeg = (c.expansionOf && cpuNegative.get(c.expansionOf)) || undefined;
           const common = b.analogCommon ? n(b.analogCommon) : cpuNeg;
           const supply = b.outputSupply ? n(b.outputSupply) : undefined;
-          (b.digitalInputs ?? []).forEach((d, i) => cpuNeg && mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [cpuNeg], require: n(d.terminal) }, order + 0.001 * (i + 1)));
-          (b.digitalOutputs ?? []).forEach((d, i) => supply && mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [supply], b: [n(d.terminal)], require: n(d.terminal) }, order + 0.01 + 0.001 * (i + 1)));
-          (b.analogInputs ?? []).forEach((d, i) => common && mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [common], require: n(d.terminal) }, order + 0.02 + 0.001 * (i + 1)));
-          (b.analogOutputs ?? []).forEach((d, i) => common && mk({ device: c.id, kind: 'io', pins: d.terminal, text: d.address, a: [n(d.terminal)], b: [common], require: n(d.terminal) }, order + 0.03 + 0.001 * (i + 1)));
+          (b.digitalInputs ?? []).forEach((d, i) => cpuNeg && mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [cpuNeg], require: n(d.terminal) }, order + 0.001 * (i + 1)));
+          (b.digitalOutputs ?? []).forEach((d, i) => supply && mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [supply], b: [n(d.terminal)], require: n(d.terminal) }, order + 0.01 + 0.001 * (i + 1)));
+          (b.analogInputs ?? []).forEach((d, i) => common && mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [common], require: n(d.terminal) }, order + 0.02 + 0.001 * (i + 1)));
+          (b.analogOutputs ?? []).forEach((d, i) => common && mk({ device: c.id, kind: 'io', pins: d.terminal, text: addr(c.id, d.address), a: [n(d.terminal)], b: [common], require: n(d.terminal) }, order + 0.03 + 0.001 * (i + 1)));
           break;
         }
         default:

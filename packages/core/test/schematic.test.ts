@@ -54,4 +54,25 @@ describe('esquema elétrico', () => {
     expect(registry.get('pilot-lamp-24vdc-red').schematic?.load).toBe('lamp');
     expect(registry.get('relay-24vdc-1no1nc').schematic).toBeUndefined();
   });
+
+  it('rotula I/O de módulos de expansão com o endereço do programa (numeração contínua)', () => {
+    const p = example('clp-modulos-expansao.project.json');
+    const io = buildSchematicModel(p, registry)
+      .sections.flatMap((s) => s.elements)
+      .filter((e) => e.kind === 'io')
+      .map((e) => `${e.device}:${e.pins}=${e.text}`);
+    // DI8 no slot 1 continua as entradas da CPU (I0..I3); DO8 no slot 2 continua as saídas
+    expect(io).toContain('SM1:I0=I4');
+    expect(io).toContain('SM2:Q0=Q4');
+    expect(io).toContain('SM2:Q1=Q5');
+    expect(io).toContain('SM3:AQ0=AQ0');
+    expect(io).toContain('PLC1:AI0=AI0');
+    // módulo solto (sem CPU) mantém o endereço local
+    const loose = structuredClone(p);
+    const sm2 = loose.components.find((c) => c.id === 'SM2')!;
+    delete sm2.expansionOf;
+    delete sm2.slot;
+    const looseIo = buildSchematicModel(loose, registry).sections.flatMap((s) => s.elements).map((e) => `${e.device}:${e.pins}=${e.text}`);
+    expect(looseIo).toContain('SM2:Q0=Q0');
+  });
 });

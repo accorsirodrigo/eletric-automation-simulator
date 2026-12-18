@@ -1,5 +1,10 @@
 # Changelog
 
+
+## Não publicado
+
+- **Esquema elétrico:** os pontos de I/O dos módulos de expansão passam a mostrar o endereço do programa (numeração contínua: borne I0 do DI8 no slot 1 = **I4**), com o borne físico ao lado. Antes aparecia o endereço local do manifesto, que se confundia com as entradas da CPU.
+
 ## Não lançado — Exportar esquema elétrico (F5.3)
 
 - **Esquema elétrico em SVG** gerado do quadro montado (generateSchematicSvg em @quadrolab/core), com botões **Esquema** (SVG) e **PDF** (impressão A3) na barra:

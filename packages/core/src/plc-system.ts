@@ -5,8 +5,8 @@
  * dos slots. Ex.: CPU com I0..I3 + módulo DI8 no slot 1 → I4..I11; DI8 no slot 2 → I12..I19.
  * O programa, o Modbus e a IHM enxergam só o behavior efetivo (endereços globais).
  */
-import type { ComponentRegistry } from './registry';
 import type {
+  ComponentManifest,
   PlcAnalogInput,
   PlcAnalogOutput,
   PlcDigitalIo,
@@ -54,6 +54,12 @@ export interface PlcSystems {
   issues: string[];
 }
 
+/** Só o que a resolução usa do registro (ComponentRegistry atende; o esquema também). */
+export interface PlcRegistryLike {
+  has(id: string): boolean;
+  get(id: string): ComponentManifest;
+}
+
 const nextIndex = (addrs: string[], prefix: string) => {
   const re = new RegExp(`^${prefix}(\\d+)$`);
   return addrs.reduce((n, a) => {
@@ -62,17 +68,17 @@ const nextIndex = (addrs: string[], prefix: string) => {
   }, 0);
 };
 
-export function plcRuntimeOf(registry: ComponentRegistry, type: string): PlcRuntimeBehavior | undefined {
+export function plcRuntimeOf(registry: PlcRegistryLike, type: string): PlcRuntimeBehavior | undefined {
   if (!registry.has(type)) return undefined;
   return registry.get(type).behaviors.find((b): b is PlcRuntimeBehavior => b.type === 'plc-runtime');
 }
 
-export function plcExpansionOf(registry: ComponentRegistry, type: string): PlcExpansionBehavior | undefined {
+export function plcExpansionOf(registry: PlcRegistryLike, type: string): PlcExpansionBehavior | undefined {
   if (!registry.has(type)) return undefined;
   return registry.get(type).behaviors.find((b): b is PlcExpansionBehavior => b.type === 'plc-expansion');
 }
 
-export function resolvePlcSystems(project: Project, registry: ComponentRegistry): PlcSystems {
+export function resolvePlcSystems(project: Project, registry: PlcRegistryLike): PlcSystems {
   const issues: string[] = [];
   const systems = new Map<string, PlcSystem>();
   const moduleOf = new Map<string, string>();
