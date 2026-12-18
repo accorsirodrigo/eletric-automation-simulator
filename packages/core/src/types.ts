@@ -477,7 +477,19 @@ export interface Wire {
   to: TerminalRef;
   color?: string;
   label?: string;
+  /**
+   * Desenho do fio na bancada: curva ou ortogonal (segmentos horizontais/verticais).
+   * Ausente = preferência global da interface. Só apresentação: não afeta a simulação.
+   */
+  route?: WireRoute;
+  /**
+   * Pontos de dobra de uma rota ortogonal ajustada à mão (mm da placa). Cada ponto é um canto
+   * em que o fio chega na vertical e sai na horizontal. Ausente = rota automática.
+   */
+  points?: { x: number; y: number }[];
 }
+
+export type WireRoute = 'curve' | 'ortho';
 
 export type ModbusTable = 'coil' | 'discrete-input' | 'holding-register' | 'input-register';
 

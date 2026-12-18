@@ -49,6 +49,11 @@ export function validateProject(project: Project, registry: ComponentRegistry): 
     wireIds.add(w.id);
     checkRef(`fio ${w.id}`, w.from.component, w.from.terminal);
     checkRef(`fio ${w.id}`, w.to.component, w.to.terminal);
+    if (w.route !== undefined && w.route !== 'curve' && w.route !== 'ortho') issues.push(`fio ${w.id}: rota "${String(w.route)}" inválida (curve ou ortho)`);
+    if (w.points !== undefined) {
+      const ok = Array.isArray(w.points) && w.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+      if (!ok) issues.push(`fio ${w.id}: pontos de rota inválidos (esperado [{ x, y }] em mm)`);
+    }
   }
   const used = new Set<string>();
   for (const b of project.modbus?.bindings ?? []) {

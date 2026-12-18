@@ -6,7 +6,7 @@
 | F1 | Engine headless + componentes básicos + teste de partida com selo + variante por manifesto | ✅ |
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
-| F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0007](adr/0007-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online por contato | 🟡 |
+| F2.1 | Rotas de fio ortogonais ✅, multi-seleção/copiar/colar ✅, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0008](adr/0008-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online ✅ (F5.5) | ✅ |
 | F3 | Tempo virtual (scheduler): behavior `timer` (TON/TOF/TP), relés temporizadores TON e TOF, relé térmico com disparo por tempo e rearme manual — ver [ADR 0007](adr/0007-temporizadores-declarativos.md). Pendentes: modo cíclico (pisca-pisca), estrela-triângulo num componente só, curva de disparo por classe | ✅ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |

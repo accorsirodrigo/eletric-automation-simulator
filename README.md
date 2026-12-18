@@ -12,6 +12,7 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 | Área | Recursos |
 |---|---|
 | Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação, tensão errada, sobretensão em entrada, polaridade invertida, sobrecarga declarada), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
+| Edição da bancada | Fios curvos ou **ortogonais** (botão ∿/⌐ na placa ou por fio no painel), rota automática que contorna os componentes e trechos ajustáveis arrastando as alças. **Multi-seleção** (Shift+arrastar no fundo, Ctrl/Shift+clique, ou o modo ⬚ no celular), mover e excluir em grupo, **copiar/colar/duplicar** (Ctrl+C / Ctrl+V / Ctrl+D ou botões no painel) com tags renumeradas e fios internos; desfazer/refazer em tudo |
 | Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
 | CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |

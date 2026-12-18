@@ -31,3 +31,5 @@ export {
   type SchematicLayer,
 } from './schematic-sheets';
 export { generateSchematicDxf, encodeDxf, drawingToDxf, DXF_SHEET_GAP } from './schematic-dxf';
+export * from './wire-route';
+export * from './board-edit';
