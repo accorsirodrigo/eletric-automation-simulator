@@ -12,16 +12,57 @@ export type BoolExpr =
   | { k: 'or'; es: BoolExpr[] }
   | { k: 'xor'; a: BoolExpr; b: BoolExpr }
   | { k: 'cmp'; op: CompareOp; a: NumExpr; b: NumExpr }
-  | { k: 'valid'; addr: string };
+  | { k: 'valid'; addr: string }
+  /** Saída Q de um detector de borda (R_TRIG/F_TRIG, contato P/N), calculada pelo Stmt 'trig'. */
+  | { k: 'trigQ'; id: string }
+  /** Saída QD de um contador CTUD/CTD (CV <= 0). */
+  | { k: 'ctrQd'; addr: string };
 
 export type NumExpr =
   | { k: 'ana'; addr: string }
   | { k: 'word'; addr: string }
   | { k: 'aq'; addr: string }
   | { k: 'et'; addr: string }
+  /** Valor atual (CV) de um contador. */
+  | { k: 'cv'; addr: string }
+  /** Saída atual de uma malha PID. */
+  | { k: 'pidOut'; addr: string }
   | { k: 'num'; v: number }
   | { k: 'neg'; e: NumExpr }
-  | { k: 'bin'; op: '+' | '-' | '*' | '/'; a: NumExpr; b: NumExpr };
+  | { k: 'bin'; op: '+' | '-' | '*' | '/'; a: NumExpr; b: NumExpr }
+  /** Funções puras: min/max(a, b), limit(mn, x, mx) (ordem IEC), abs(x). */
+  | { k: 'fn'; fn: 'min' | 'max' | 'limit' | 'abs'; args: NumExpr[] };
+
+export type TimerKind = 'ton' | 'tof' | 'tp';
+export type CounterKind = 'ctu' | 'ctd' | 'ctud';
+
+/** Destino numérico: word MW (INT16 saturado) ou saída analógica AQ (unidade de engenharia). */
+export interface NumTarget {
+  k: 'word' | 'aq';
+  addr: string;
+}
+
+export interface PidStmt {
+  k: 'pid';
+  addr: string;
+  /** Habilita a malha; falso = congela (não calcula nem escreve). */
+  en: BoolExpr;
+  sp: NumExpr;
+  pv: NumExpr;
+  out: NumTarget;
+  kp: NumExpr;
+  /** Segundos; <= 0 desliga a integral. */
+  ti: NumExpr;
+  /** Segundos; <= 0 desliga a derivativa. */
+  td: NumExpr;
+  /** Intervalo entre cálculos (ms); 0 = toda varredura. */
+  sampleMs: number;
+  outMin: number;
+  outMax: number;
+  manual: BoolExpr;
+  manualValue: NumExpr;
+  invert: boolean;
+}
 
 export type Stmt =
   | { k: 'assign'; addr: string; e: BoolExpr }
@@ -30,7 +71,13 @@ export type Stmt =
   | { k: 'assignAq'; addr: string; e: NumExpr }
   | { k: 'set'; addr: string; e: BoolExpr }
   | { k: 'reset'; addr: string; e: BoolExpr }
-  | { k: 'timer'; kind: 'ton' | 'tof'; addr: string; in: BoolExpr; presetMs: number }
+  /** Temporizador; pt = tempo programado em ms (constante ou expressão, ex.: MW3). */
+  | { k: 'timer'; kind: TimerKind; addr: string; in: BoolExpr; pt: NumExpr }
+  /** Contador; entradas ausentes = FALSE. O bit Cx recebe Q (CTU/CTD) ou QU (CTUD). */
+  | { k: 'counter'; kind: CounterKind; addr: string; cu: BoolExpr; cd: BoolExpr; r: BoolExpr; ld: BoolExpr; pv: NumExpr }
+  /** Detector de borda: avalia clk e guarda Q (um scan) para trigQ(id). */
+  | { k: 'trig'; id: string; dir: 'rise' | 'fall'; clk: BoolExpr }
+  | PidStmt
   | { k: 'if'; branches: { cond: BoolExpr; body: Stmt[] }[]; otherwise: Stmt[] };
 
 export interface CompiledProgram {
@@ -49,6 +96,10 @@ export interface PlcAddressSpace {
   words?: string[];
   /** Saídas analógicas AQ0.. (opcional). */
   analogOut?: string[];
+  /** Contadores C0.. (opcional). */
+  counters?: string[];
+  /** Malhas PID0.. (opcional). */
+  pids?: string[];
 }
 
 export interface CompileIssue {
@@ -77,9 +128,13 @@ export class AddressChecker {
   private readonly analog: Set<string>;
   private readonly words: Set<string>;
   private readonly aq: Set<string>;
+  private readonly counters: Set<string>;
+  private readonly pids: Set<string>;
 
   constructor(readonly space: PlcAddressSpace) {
-    this.readable = new Set([...space.inputs, ...space.outputs, ...space.memory, ...space.timers]);
+    this.readable = new Set([...space.inputs, ...space.outputs, ...space.memory, ...space.timers, ...(space.counters ?? [])]);
+    this.counters = new Set(space.counters ?? []);
+    this.pids = new Set(space.pids ?? []);
     this.writable = new Set([...space.outputs, ...space.memory]);
     this.timers = new Set(space.timers);
     this.analog = new Set(space.analog);
@@ -111,22 +166,59 @@ export class AddressChecker {
   isAnalog(a: string) {
     return this.analog.has(a);
   }
+  isCounter(a: string) {
+    return this.counters.has(a);
+  }
+  isPid(a: string) {
+    return this.pids.has(a);
+  }
+
+  /**
+   * Operando numérico legível por nome: AIx, MWx, AQx, Tx.ET, Cx.CV ou
+   * PIDx.OUT. Retorna undefined se não for um valor numérico deste CLP.
+   */
+  numeric(a: string): NumExpr | undefined {
+    const [base = '', member] = a.split('.');
+    if (member === undefined) {
+      if (this.analog.has(a)) return { k: 'ana', addr: a };
+      if (this.words.has(a)) return { k: 'word', addr: a };
+      if (this.aq.has(a)) return { k: 'aq', addr: a };
+      return undefined;
+    }
+    if (member === 'ET' && this.timers.has(base)) return { k: 'et', addr: base };
+    if (member === 'CV' && this.counters.has(base)) return { k: 'cv', addr: base };
+    if (member === 'OUT' && this.pids.has(base)) return { k: 'pidOut', addr: base };
+    return undefined;
+  }
+
+  /** Destino numérico gravável (MWx ou AQx). */
+  numTarget(a: string): NumTarget | undefined {
+    if (this.words.has(a)) return { k: 'word', addr: a };
+    if (this.aq.has(a)) return { k: 'aq', addr: a };
+    return undefined;
+  }
 
   describe(): string {
     const s = this.space;
     const r = (xs: string[]) => (xs.length ? `${xs[0]}..${xs[xs.length - 1]}` : '—');
-    return `entradas ${r(s.inputs)}, saídas ${r(s.outputs)}, memórias ${r(s.memory)}, words ${r(s.words ?? [])}, temporizadores ${r(s.timers)}, analógicas ${r(s.analog)}${s.analogOut?.length ? `, saídas analógicas ${r(s.analogOut)}` : ''}`;
+    return `entradas ${r(s.inputs)}, saídas ${r(s.outputs)}, memórias ${r(s.memory)}, words ${r(s.words ?? [])}, temporizadores ${r(s.timers)}${s.counters?.length ? `, contadores ${r(s.counters)}` : ''}${s.pids?.length ? `, PID ${r(s.pids)}` : ''}, analógicas ${r(s.analog)}${s.analogOut?.length ? `, saídas analógicas ${r(s.analogOut)}` : ''}`;
   }
 }
 
-/** Verifica que cada temporizador é chamado em um único lugar do programa. */
-export function checkTimerUniqueness(stmts: Stmt[], issues: CompileIssue[], where: (addr: string) => CompileIssue) {
+const INSTANCE_LABEL = { timer: 'temporizador', counter: 'contador', pid: 'malha PID', trig: 'detector de borda' } as const;
+
+/**
+ * Verifica que cada instância com estado (temporizador, contador, PID, detector de borda)
+ * é chamada em um único lugar do programa.
+ */
+export function checkInstanceUniqueness(stmts: Stmt[], issues: CompileIssue[], where: (addr: string) => CompileIssue) {
   const seen = new Set<string>();
   const walk = (ss: Stmt[]) => {
     for (const s of ss) {
-      if (s.k === 'timer') {
-        if (seen.has(s.addr)) issues.push({ ...where(s.addr), message: `temporizador ${s.addr} usado em mais de um lugar` });
-        seen.add(s.addr);
+      if (s.k === 'timer' || s.k === 'counter' || s.k === 'pid' || s.k === 'trig') {
+        const id = s.k === 'trig' ? s.id : s.addr;
+        if (seen.has(id)) issues.push({ ...where(id), message: `${INSTANCE_LABEL[s.k]} ${id} usado em mais de um lugar` });
+        seen.add(id);
       } else if (s.k === 'if') {
         s.branches.forEach((b) => walk(b.body));
         walk(s.otherwise);
@@ -135,3 +227,4 @@ export function checkTimerUniqueness(stmts: Stmt[], issues: CompileIssue[], wher
   };
   walk(stmts);
 }
+

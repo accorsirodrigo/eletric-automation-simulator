@@ -1,7 +1,8 @@
 export * from './ir';
 export { compileLadder } from './ladder';
 export { compileSt } from './st';
-export { PlcRuntime, compileProgram, type PlcMemorySnapshot } from './runtime';
+export { ladderToSt } from './ladder-to-st';
+export { PlcRuntime, compileProgram, type PlcMemorySnapshot, type PlcPidSnapshot } from './runtime';
 
 import type { PlcRuntimeBehavior } from '@quadrolab/core';
 import type { PlcAddressSpace } from './ir';
@@ -16,5 +17,7 @@ export function addressSpaceOf(b: PlcRuntimeBehavior): PlcAddressSpace {
     timers: Array.from({ length: b.timers }, (_, i) => `T${i}`),
     words: Array.from({ length: b.memoryWords ?? 0 }, (_, i) => `MW${i}`),
     analogOut: (b.analogOutputs ?? []).map((x) => x.address),
+    counters: Array.from({ length: b.counters ?? 0 }, (_, i) => `C${i}`),
+    pids: Array.from({ length: b.pidLoops ?? 0 }, (_, i) => `PID${i}`),
   };
 }

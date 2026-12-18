@@ -169,8 +169,12 @@ export interface PlcRuntimeBehavior {
   memoryBits: number;
   /** Quantidade de words INT16 MW0..MWn-1 (setpoints, valores calculados). */
   memoryWords?: number;
-  /** Quantidade de temporizadores T0..Tn-1. */
+  /** Quantidade de temporizadores T0..Tn-1 (TON, TOF, TP). */
   timers: number;
+  /** Quantidade de contadores C0..Cn-1 (CTU, CTD, CTUD). Ausente = 0. */
+  counters?: number;
+  /** Quantidade de malhas PID PID0..PIDn-1. Ausente = 0. */
+  pidLoops?: number;
   scanTimeMs: number;
   languages: PlcLanguage[];
   /** Mapa Modbus do controlador (endereços base 0). Ausente = CLP não exposto no Modbus. */
@@ -200,6 +204,10 @@ export interface PlcModbusMap {
   analogRawFullScale: number;
   /** Saídas analógicas AQ em unidade de engenharia, float32 → input registers (leitura). */
   analogOutFloat?: number;
+  /** Valor atual (CV) dos contadores, INT16 → input registers (leitura). */
+  counterValue?: number;
+  /** Malhas PID: SP, PV e saída em float32 (6 registradores por malha) → input registers (leitura). */
+  pidFloat?: number;
 }
 
 /**
@@ -322,21 +330,78 @@ export type PlcLanguage = 'ladder' | 'st';
 export type CompareOp = '>' | '>=' | '<' | '<=' | '==' | '<>';
 
 /**
- * Elemento de uma rede Ladder: contato NA/NF de um bit, ou comparação de um valor
- * numérico (entrada analógica AIx ou word MWx) com uma constante ou outro valor.
+ * Operando numérico de um bloco Ladder: constante (número) ou endereço legível —
+ * AIx, MWx, AQx, Tx.ET (tempo decorrido em ms) ou Cx.CV (valor do contador).
+ */
+export type LadderOperand = number | string;
+
+/**
+ * Elemento de uma rede Ladder: contato NA/NF de um bit, contato de borda (P = subida,
+ * N = descida) de um bit, ou comparação de um valor numérico com uma constante ou outro valor.
  */
 export type LadderContact =
   | { kind: 'no' | 'nc'; address: string }
+  | { kind: 'p' | 'n'; address: string }
   | { kind: 'compare'; address: string; op: CompareOp; value: number; against?: string };
 
-export interface LadderOutput {
-  kind: 'coil' | 'set' | 'reset' | 'ton' | 'tof' | 'move';
+/**
+ * Saída de uma rede. A condição da rede (contatos) é a entrada IN/CU/CD do bloco ou o
+ * EN (habilita) das caixas de dados, matemática e PID. Ver docs/PLC.md.
+ */
+export type LadderOutput =
+  | { kind: 'coil' | 'set' | 'reset'; address: string }
+  /** Temporizador: presetMs (obrigatório) em ms, constante ou endereço (ex.: "MW3" com o tempo em ms). */
+  | { kind: 'ton' | 'tof' | 'tp'; address: string; presetMs?: LadderOperand }
+  /**
+   * Contador Cx. A rede é CU (CTU, CTUD) ou CD (CTD), contada na borda de subida.
+   * reset (R), load (LD) e down (CD do CTUD) são bits opcionais lidos como contato NA.
+   */
+  | { kind: 'ctu' | 'ctd' | 'ctud'; address: string; preset: LadderOperand; reset?: string; load?: string; down?: string }
+  /** MOVE: copia `source` (AIx/MWx/AQx/Tx.ET/Cx.CV) ou a constante `value` para MWx/AQx. */
+  | { kind: 'move'; address: string; source?: string; value?: number }
+  /** address := in1 (op) in2. Divisão por zero não escreve. */
+  | { kind: 'add' | 'sub' | 'mul' | 'div'; address: string; in1: LadderOperand; in2: LadderOperand }
+  /** address := min(max(in, min), max). */
+  | { kind: 'limit'; address: string; in: LadderOperand; min: LadderOperand; max: LadderOperand }
+  /** Escala linear inMin..inMax → outMin..outMax; clamp (padrão true) limita à faixa de saída. */
+  | {
+      kind: 'scale';
+      address: string;
+      in: LadderOperand;
+      inMin: number;
+      inMax: number;
+      outMin: number;
+      outMax: number;
+      clamp?: boolean;
+    }
+  | LadderPid;
+
+/**
+ * PID (estilo PID_Compact simplificado) na malha PIDx, escrevendo em `output` (AQx ou MWx).
+ * Ganhos e setpoint podem vir de constantes ou endereços (ex.: setpoint em MW escrito via Modbus).
+ */
+export interface LadderPid {
+  kind: 'pid';
+  /** Instância PIDx (estado interno: integral, PV anterior, saída). */
   address: string;
-  /** Tempo do temporizador (ms), obrigatório para ton/tof. */
-  presetMs?: number;
-  /** MOVE: copia `source` (AIx/MWx) ou a constante `value` para a word `address` quando a rede é verdadeira. */
-  source?: string;
-  value?: number;
+  output: string;
+  sp: LadderOperand;
+  pv: LadderOperand;
+  /** Ganho proporcional. */
+  kp: LadderOperand;
+  /** Tempo integral em segundos (0 = sem ação integral). */
+  ti: LadderOperand;
+  /** Tempo derivativo em segundos (0 = sem ação derivativa). */
+  td: LadderOperand;
+  /** Tempo de amostragem em ms (padrão: a cada varredura). */
+  sampleMs?: number;
+  outMin: number;
+  outMax: number;
+  /** Bit que coloca a malha em manual (saída = manualValue). */
+  manual?: string;
+  manualValue?: LadderOperand;
+  /** true = ação direta (saída sobe quando PV > SP); padrão: ação reversa (saída sobe quando PV < SP). */
+  invert?: boolean;
 }
 
 /** Uma rede: OU entre ramos; cada ramo é um E entre contatos em série. */

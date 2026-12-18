@@ -12,6 +12,8 @@ export type EntrySource =
   | { kind: 'plc-word'; component: string; address: string }
   | { kind: 'plc-ai-raw' | 'plc-ai-float'; component: string; address: string; min: number; max: number; unit: string; fullScale: number }
   | { kind: 'plc-timer'; component: string; address: string }
+  | { kind: 'plc-counter'; component: string; address: string }
+  | { kind: 'plc-pid'; component: string; address: string; field: 'sp' | 'pv' | 'out' }
   | { kind: 'plc-aq-float'; component: string; address: string; min: number; max: number; unit: string }
   | { kind: 'binding'; component: string; state: string };
 
@@ -127,6 +129,22 @@ export function buildModbusLayout(project: Project, registry: ComponentRegistry)
     }
     for (let i = 0; i < b.timers; i++) {
       add({ table: 'input-register', address: mb.timerElapsed + i * 2, type: 'uint32', access: 'r', name: `${c.id} T${i}.ET`, description: 'tempo decorrido em ms', source: { kind: 'plc-timer', component: c.id, address: `T${i}` } });
+    }
+    if (mb.counterValue !== undefined) {
+      for (let i = 0; i < (b.counters ?? 0); i++) {
+        add({ table: 'input-register', address: mb.counterValue + i, type: 'int16', access: 'r', name: `${c.id} C${i}.CV`, description: 'valor atual do contador', source: { kind: 'plc-counter', component: c.id, address: `C${i}` } });
+      }
+    }
+    if (mb.pidFloat !== undefined) {
+      for (let i = 0; i < (b.pidLoops ?? 0); i++) {
+        (['sp', 'pv', 'out'] as const).forEach((field, k) =>
+          add({
+            table: 'input-register', address: mb.pidFloat! + i * 6 + k * 2, type: 'float32', access: 'r', name: `${c.id} PID${i}.${field.toUpperCase()}`,
+            description: { sp: 'setpoint', pv: 'variável de processo (NaN = falha)', out: 'saída calculada' }[field],
+            source: { kind: 'plc-pid', component: c.id, address: `PID${i}`, field },
+          }),
+        );
+      }
     }
   }
 
