@@ -5,3 +5,5 @@ coverage/
 .DS_Store
 .vite/
 .claude/settings.local.json
+packages/mcu/fixtures/*/.vscode/
+packages/mcu/fixtures/*/build/
