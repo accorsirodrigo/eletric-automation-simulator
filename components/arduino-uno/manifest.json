@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "arduino-uno",
   "name": "Arduino Uno (ATmega328P)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "Eletrônica de interface",
   "prefix": "U",
   "description": "Placa de microcontrolador ATmega328P a 16 MHz. Roda o firmware compilado (Intel HEX) carregado pelo usuário num emulador isolado: 14 pinos digitais (6 com PWM), 6 entradas analógicas de 10 bits e serial. Lógica de 5 V.",
@@ -220,7 +220,8 @@
       "default": false,
       "label": "RESET",
       "control": {
-        "kind": "momentary"
+        "kind": "momentary",
+        "text": "RESET"
       }
     },
     {

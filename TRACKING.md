@@ -7,7 +7,8 @@
 
 ## Frente atual: F7.1 — Arduino Uno (emulação AVR)
 
-- **Branch:** `feat/f7-1-arduino` (saiu da `main` em `b4bba99`).
+- **Branch:** `feat/f7-1-arduino` → **mergeada na `main`** (PR #22, merge `ccd7bec`, deploy ok em 2026-12-18).
+  Continuação (exemplos/pendências): branch `feat/f7-1-exemplos`.
 - **Pedido do usuário (Accorsi), 2026-12-18:** começar o Arduino; código feito no PC dele
   (`E:\private\web-eletric-sim`), não mais só na nuvem; manter este tracking; pode abrir branch,
   fazer push, merge, rebase da main etc.
@@ -38,7 +39,7 @@
       (LED L/D13, TX/RX, alimentação, duty PWM), monitor serial, worker com orçamento de ciclos.
 - [~] **A6** (docs ✅; exemplo e medição em celular pendentes — dependem dos `.hex`) Exemplo `examples/arduino-*.project.json`, docs (README, COMPONENT-SDK, ROADMAP,
       CHANGELOG), verificação no navegador e desempenho.
-- [ ] **A7** PR para `main`, merge, conferir deploy do GitHub Pages.
+- [x] **A7** PR para `main`, merge, conferir deploy do GitHub Pages. (PR #22)
 
 ### Decisões tomadas (com motivo)
 
@@ -62,10 +63,13 @@
 
 ### Próximo passo
 
-A7 — PR `feat/f7-1-arduino` → `main` e merge (autorizado pelo usuário), conferir o deploy do GitHub Pages.
-Depois, com os `.hex` (ver Pendências/A1): commitar os `.hex` ao lado dos `.ino`, criar
-`examples/arduino-*.project.json` (o `firmware` vai embutido no projeto), oferecer os firmwares de exemplo
-no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e medir desempenho num celular.
+Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir (ver Pendências):
+1. **`.hex` dos exemplos:** commitar `packages/mcu/fixtures/<sketch>/<sketch>.hex`; criar
+   `examples/arduino-*.project.json` com o `firmware` embutido; lista de "firmwares de exemplo" no
+   `McuDialog` (importar os `.hex` com `?raw` no Vite); testes da engine com os sketches reais.
+3. **Desempenho em celular:** abrir um projeto com Arduino num celular de entrada e ver o "simulando · X s"
+   acompanhar o relógio (meta ≥ 0,5×).
+4. Ideias anotadas: Modbus/serial e bibliotecas de periféricos ficam fora (ADR 0011).
 
 ### Pendências / dúvidas em aberto
 
@@ -74,10 +78,11 @@ no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e
   (*Sketch → Exportar binário compilado*) e salva os `.hex` ao lado; (b) o usuário autoriza rodar o
   toolchain na VM; (c) outro agente com toolchain local gera. **Decisão do usuário (2026-12-18): seguir sem
   os `.hex` por enquanto e pensar depois em como adicionar.** A5/A6 não dependem deles (exemplos ficam para depois).
-- **relay-module-5v-1ch (ativo em nível alto) declara 70 mA no IN.** Ligado direto num pino do Arduino dá
-  aviso de sobrecarga (20 mA). No real o IN passa por transistor (~2–5 mA) e a bobina puxa do VCC. Decidir com o
-  usuário: baixar o `currentMa` do IN (perde o orçamento da fonte) ou modelar a bobina no VCC. O módulo novo
-  `relay-module-5v-1ch-low` (ativo em nível baixo) já usa 5 mA no IN.
+- **relay-module-5v-1ch declara 70 mA no IN** (ligado direto num pino do Arduino dá aviso de sobrecarga).
+  **Resolvido (decisão do usuário, opção 3):** o módulo original ficou como está, porque o exemplo
+  `orcamento-corrente` e 3 testes de `electrical-rules.test.ts` dependem dos 70 mA para estourar a fonte 5 V.
+  Foi criada a variante `relay-module-5v-1ch-transistor` (ativa em nível alto, 5 mA no IN) para uso com
+  Arduino. Limitação conhecida: o consumo da bobina (VCC) não entra no orçamento nas variantes de 5 mA.
 - **avr8js não repete conversões no modo contínuo do ADC (ADATE).** O `analogRead()` do Arduino dispara cada
   conversão (ADSC), então funciona; firmware que use free-running fica com a primeira leitura. Anotar nos limites.
 - **Montagem da pasta na VM:** um arquivo de teste saiu com conteúdo duplicado depois de regravações
@@ -85,6 +90,18 @@ no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: esquema — referência cruzada através do `timer` (`coilStateOf` em
+  `packages/core/src/schematic.ts`: contato comandado pela saída de um timer aponta para a bobina do `load`
+  em `timer.inputs`). Teste com `partida-temporizada-termico` (falha sem a correção). check: 231 testes.
+  Branch `feat/f7-1-exemplos` tem: RESET rotulado, módulo relé com transistor, pisca-pisca, esta correção —
+  **ainda não mergeada na `main`**.
+- 2026-12-18 — Claude: F3 — `timer` modo `cycle` (pisca-pisca) na engine/schema/tipos/SDK + componente
+  `timer-relay-24vdc-flasher` + teste em `timers.test.ts`. ROADMAP: F3 e item 4 da F7.0 marcados.
+- 2026-12-18 — Claude: componente `relay-module-5v-1ch-transistor` (variante para Arduino, 5 mA no IN).
+- 2026-12-18 — Claude: `control.text` opcional (schema/tipos/Device) para o texto do botão; `arduino-uno` 1.0.1
+  com RESET rotulado. Branch `feat/f7-1-exemplos`.
+- 2026-12-18 — Claude: PR #22 mergeado (`ccd7bec`), deploy do GitHub Pages ok. O `package-lock.json` precisou
+  das dependências de workspace novas (`@quadrolab/mcu` no engine e no web) — sem isso o `npm ci` falha.
 - 2026-12-18 — Claude: A5 pronto e docs do A6. Web: protocolo/worker/useSimulation com `firmware`/`serial` e
   `frame.mcu`/`frame.serial`; `components/McuDialog.tsx` (carregar/remover .hex com validação, monitor serial,
   pinos em uso); `McuFace` no Device.tsx (genérico por behavior `mcu`); botão "Firmware · Serial" no Inspector;

@@ -114,6 +114,7 @@ export const componentManifestSchema = {
               max: { type: 'number' },
               step: { type: 'number' },
               unit: { type: 'string' },
+              text: { type: 'string', maxLength: 24 },
             },
           },
         },
@@ -324,7 +325,7 @@ export const componentManifestSchema = {
             required: ['type', 'mode', 'inputs', 'output'],
             properties: {
               type: { const: 'timer' },
-              mode: { enum: ['on-delay', 'off-delay', 'pulse'] },
+              mode: { enum: ['on-delay', 'off-delay', 'pulse', 'cycle'] },
               inputs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
               output: { type: 'string' },
               presetMs: { type: 'number', minimum: 0 },

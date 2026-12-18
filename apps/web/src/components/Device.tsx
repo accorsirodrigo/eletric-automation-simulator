@@ -168,7 +168,7 @@ function Control({ def, value, running, onChange }: { def: StateDef; value: Stat
         onLostPointerCapture={() => value && press(false)}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {value ? 'Pressionado' : 'Pressionar'}
+        {c.text ?? (value ? 'Pressionado' : 'Pressionar')}
       </button>
     );
   }

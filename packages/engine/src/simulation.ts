@@ -378,6 +378,18 @@ export class Simulation {
       }
       output = t.on;
       t.deadline = t.on && t.startAt !== null ? t.startAt + preset : null;
+    } else if (b.mode === 'cycle') {
+      // pisca-pisca: ligado por preset, desligado por preset, começando ligado; vencimentos a cada meio período
+      if (!input || preset <= 0) {
+        t.startAt = null;
+        output = input;
+        t.deadline = null;
+      } else {
+        if (t.startAt === null) t.startAt = now;
+        const halves = Math.floor((now - t.startAt) / preset);
+        output = halves % 2 === 0;
+        t.deadline = t.startAt + (halves + 1) * preset;
+      }
     } else {
       if (input && !t.prevInput && t.startAt === null) t.startAt = now;
       t.prevInput = input;
@@ -385,7 +397,9 @@ export class Simulation {
       output = t.startAt !== null && now < t.startAt + preset;
       t.deadline = output ? t.startAt! + preset : null;
     }
-    const elapsed = t.startAt === null ? (b.latch && t.fired ? preset : 0) : Math.min(preset, Math.round(now - t.startAt));
+    const since = t.startAt === null ? 0 : now - t.startAt;
+    const elapsed =
+      t.startAt === null ? (b.latch && t.fired ? preset : 0) : b.mode === 'cycle' && preset > 0 ? Math.round(since % preset) : Math.min(preset, Math.round(since));
     return { output, elapsed };
   }
 

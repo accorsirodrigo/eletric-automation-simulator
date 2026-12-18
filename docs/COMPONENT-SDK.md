@@ -26,7 +26,7 @@ Schema: `schemas/component-manifest.v1.json` (gerado por `npm run validate:compo
 | `appearance` | dicas visuais (mm, cor, estado que acende indicador). Sem lógica. |
 | `schematic` | dica do símbolo no esquema elétrico exportado: `load` (`coil` padrão, `lamp`, `generic`) e `actuator` dos contatos (`push`, `estop`, `switch`, `selector`, `breaker`, `thermal`). Sem lógica; ausente = símbolo padrão derivado dos behaviors. |
 
-`control` torna o estado manipulável pela UI **e** por um mestre Modbus: `momentary` (botão, boolean), `toggle` (chave mantida, boolean), `selector` (posições discretas, number + `options`), `slider` (number, `min`/`max`/`step`/`unit`). Estados sem `control` são calculados pela engine.
+`control` torna o estado manipulável pela UI **e** por um mestre Modbus: `momentary` (botão, boolean), `toggle` (chave mantida, boolean), `selector` (posições discretas, number + `options`), `slider` (number, `min`/`max`/`step`/`unit`). Estados sem `control` são calculados pela engine. `text` opcional muda o texto do botão na face (ex.: `"RESET"`).
 
 Um projeto pode definir o valor inicial de estados controláveis por instância: `"states": { "on": false }`.
 
@@ -45,7 +45,7 @@ Um projeto pode definir o valor inicial de estados controláveis por instância:
 | `plc-expansion` | `poweredState`, `outputSupply?`, `analogCommon?`, `inputVoltage?`, `outputMaxCurrentMa?`, `digitalInputs[]?`, `digitalOutputs[]?`, `analogInputs[]?`, `analogOutputs[]?` | módulo de expansão; endereços locais no manifesto, globais na CPU onde a instância está acoplada (`expansionOf`, `slot`) |
 | `mcu` | `chip` (`atmega328p`), `clockHz`, `supply` {positive, negative, voltage}, `poweredState`, `resetState?` (momentary), `pins[]` (`terminal`, `port` B/C/D, `bit`, `adc?`, `levelState?`), `pinMaxCurrentMa?` | microcontrolador emulado (F7.1): roda o firmware Intel HEX da instância (`firmware`) — ver [Microcontrolador](#microcontrolador-mcu-f71) |
 | `analog-meter` | `signal`, `terminals` [SIG, COM], `state` (number calculado), `min`, `max`, `unit` | lê o sinal de uma saída analógica ou simulador; NaN sem sinal válido |
-| `timer` | `mode` (`on-delay`/`off-delay`/`pulse`), `inputs[]`, `output`, `presetMs` **ou** `presetState` + `presetUnit?` (`ms`/`s`/`min`, padrão `s`), `elapsed?`, `latch?` | temporizador em tempo virtual: escreve `output` a partir do E dos estados de `inputs` (ver abaixo) |
+| `timer` | `mode` (`on-delay`/`off-delay`/`pulse`/`cycle`), `inputs[]`, `output`, `presetMs` **ou** `presetState` + `presetUnit?` (`ms`/`s`/`min`, padrão `s`), `elapsed?`, `latch?` | temporizador em tempo virtual: escreve `output` a partir do E dos estados de `inputs` (ver abaixo) |
 | `process` | `model` (`integrator`/`first-order`), `state` (number calculado), `min`, `max`, `unit`, `inputs[]` (`state?`, `min?`, `max?`, `gain`, `label?`), `timeConstantS?`, `base?`, `label?` | processo simulado integrado no tempo virtual (ver abaixo) |
 | `analog-transmitter` | `signal`, `terminals` [SIG, COM], `state` (number), `rangeMin`, `rangeMax`, `outMin`, `outMax` | converte um estado number em sinal 0–10 V / 4–20 mA lido por AI ou indicador |
 | `threshold` | `input` (number), `state` (boolean calculado), `mode` (`above`/`below`), `at` (número ou id de estado number), `hysteresis?` | chave de limiar com histerese; combine com `contact` |
@@ -59,6 +59,7 @@ O tempo é o **tempo virtual** da engine (`sim.advance(ms)`), o mesmo do CLP: na
 | `on-delay` (TON) | conta; `output` liga ao completar o preset | `output` desliga e a contagem zera na hora |
 | `off-delay` (TOF) | `output` liga na hora; contagem zerada | conta; `output` desliga ao completar o preset |
 | `pulse` (TP) | na borda de subida, `output` liga pelo preset (não redisparável) | não corta o pulso; zera depois que ele termina |
+| `cycle` (pisca-pisca) | `output` alterna: ligado pelo preset, desligado pelo preset, começando ligado | `output` desliga e o ciclo zera na hora |
 
 - **Condição:** E (AND) dos estados boolean de `inputs` (normalmente o `energized` da bobina, mas pode ser um `toggle`).
 - **Tempo:** `presetMs` fixo, ou `presetState` (estado number com `slider`/`selector`) para ajuste por instância; mudar o ajuste durante a contagem vale na hora. Preset 0 ou negativo = imediato.

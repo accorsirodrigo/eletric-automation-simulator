@@ -177,6 +177,38 @@ describe('behavior timer (tempo virtual)', () => {
     expect(sim.getState('KT1', 'output')).toBe(true);
   });
 
+  it('cycle (pisca-pisca): alterna pelo meio período enquanto energizado, começando ligado', () => {
+    const sim = new Simulation(registry, timerProject('timer-relay-24vdc-flasher', 1));
+    expect(sim.getState('KT1', 'output')).toBe(false);
+    sim.setState('S1', 'on', true);
+    expect(sim.getState('KT1', 'output')).toBe(true);
+    const seen: boolean[] = [];
+    for (let i = 0; i < 6; i++) {
+      sim.advance(500);
+      seen.push(sim.getState('KT1', 'output') as boolean);
+      sim.advance(500);
+      seen.push(sim.getState('KT1', 'output') as boolean);
+    }
+    // a cada 1 s inverte: 0,5 s ligado/1 s desligado/1,5 s desligado/2 s ligado...
+    expect(seen).toEqual([true, false, false, true, true, false, false, true, true, false, false, true]);
+    expect(sim.getState('KT1', 'elapsed')).toBe(0);
+    sim.advance(250);
+    expect(sim.getState('KT1', 'elapsed')).toBe(250);
+    sim.setState('S1', 'on', false);
+    expect(sim.getState('KT1', 'output')).toBe(false);
+    sim.advance(3000);
+    expect(sim.getState('KT1', 'output')).toBe(false);
+    // determinístico: passos diferentes, mesmo resultado
+    const a = new Simulation(registry, timerProject('timer-relay-24vdc-flasher', 1));
+    const b = new Simulation(registry, timerProject('timer-relay-24vdc-flasher', 1));
+    a.setState('S1', 'on', true);
+    b.setState('S1', 'on', true);
+    a.advance(7300);
+    for (let i = 0; i < 73; i++) b.advance(100);
+    expect(b.snapshot()).toEqual(a.snapshot());
+    expect(sim.lastResult.faults).toEqual([]);
+  });
+
   it('timer com presetMs fixo em ms', () => {
     const reg = new ComponentRegistry();
     reg.registerAll(registry.list());

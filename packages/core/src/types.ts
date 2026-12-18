@@ -45,6 +45,8 @@ export interface StateDef {
     max?: number;
     step?: number;
     unit?: string;
+    /** Texto do botão (momentary/toggle) na face, ex.: "RESET". Ausente = texto padrão. */
+    text?: string;
   };
 }
 
@@ -284,12 +286,14 @@ export interface AnalogMeterBehavior {
  * - on-delay (TON): output liga após o preset com a condição verdadeira; cai junto com a condição.
  * - off-delay (TOF): output liga junto com a condição; desliga o preset depois que ela cai.
  * - pulse (TP): na borda de subida da condição, output fica ligado pelo preset (não redisparável).
+ * - cycle (pisca-pisca): com a condição verdadeira, output alterna — ligado pelo preset, desligado pelo
+ *   preset — começando ligado; cai junto com a condição.
  * `latch` (só on-delay): ao completar, escreve true em output e não limpa; o usuário rearma
  * desligando o estado (que então precisa de control toggle). Ex.: relé térmico.
  */
 export interface TimerBehavior {
   type: 'timer';
-  mode: 'on-delay' | 'off-delay' | 'pulse';
+  mode: 'on-delay' | 'off-delay' | 'pulse' | 'cycle';
   /** Estados boolean do componente; condição = todos verdadeiros. */
   inputs: string[];
   /** Estado boolean escrito pelo temporizador. */

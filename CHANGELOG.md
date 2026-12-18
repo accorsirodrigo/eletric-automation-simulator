@@ -9,6 +9,10 @@
 - **Engine:** fatias de E/S de 1 ms no `advance()`; saída HIGH une o pino ao 5V, LOW ao GND (24 V num pino em saída = curto); entrada com pull-up interno; ADC lê fonte analógica de tensão; PWM conta como ligado e publica o duty; falhas `input-overvoltage` (pino e ADC), `floating-input`, `firmware` e `overload` por pino (20 mA, fornecendo ou drenando); RESET e perda de alimentação reiniciam o firmware. API: `mcuStatus`, `mcuSerialTake`, `mcuSerialWrite`, `setFirmware`.
 - **Componentes:** `arduino-uno`, `led-5v-red` (LED com resistor, 15 mA, polarizado) e `relay-module-5v-1ch-low` (módulo relé ativo em nível baixo, pendência da F7.0).
 - **Interface:** botão **Firmware · Serial** na face e no painel: carregar `.hex` (erro com número da linha), remover, monitor serial com envio, pinos em uso; face mostra firmware, execução e duty dos pinos em PWM.
+- **Componente `relay-module-5v-1ch-transistor`:** módulo relé ativo em nível alto com transistor (5 mA no IN), para ligar direto num pino do Arduino sem aviso de sobrecarga; o `relay-module-5v-1ch` (70 mA no IN) continua no exemplo de orçamento de corrente.
+- **Esquema:** a referência cruzada segue o `timer` até a bobina — no relé temporizador, a bobina (A1-A2) lista o contato 15-18 e o contato aponta para a bobina (antes ficavam sem referência).
+- **Relé pisca-pisca:** modo `cycle` no behavior `timer` (ligado pelo preset, desligado pelo preset, começando ligado) e componente `timer-relay-24vdc-flasher` (meio período 0,2–10 s).
+- **`control.text`** (opcional, schema): texto do botão na face; o RESET do `arduino-uno` (1.0.1) mostra "RESET" em vez de "Pressionar".
 - **Sketches de exemplo** (`.ino`) em `packages/mcu/fixtures/`; os `.hex` ainda não estão no repositório.
 - **Processo:** `TRACKING.md` (plano, decisões, próximo passo) para qualquer agente assumir no meio; `GEMINI.md`/`CLAUDE.md` apontam para ele e para o AGENTS.md.
 
