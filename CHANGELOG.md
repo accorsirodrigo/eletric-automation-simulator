@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+### Manutenção
+
+- `.gitattributes` força LF nos arquivos gerados (`packages/core/src/generated/**`, `schemas/*.json`). Corrige o falso "validador gerado desatualizado" do `npm run check` no Windows com `core.autocrlf=true`.
+
 ### Componentes
 
 - `relay-24vdc-2no2nc`: relé auxiliar 24 Vcc com 2 contatos NA (13/14, 43/44) e 2 NF (21/22, 31/32), bobina A1/A2 com `ratedVoltage: 24`.
