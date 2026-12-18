@@ -17,7 +17,7 @@
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
 | F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD) ✅ · processos simulados (tanque, forno) por behaviors `process`/`analog-transmitter`/`threshold` ✅ — ver [ADR 0010](adr/0010-processos-simulados.md) | ✅ |
 | F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
-| F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
+| F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial ([ADR 0011](adr/0011-firmware-como-dado-em-emulador.md)) ✅ · pendentes: `.hex` dos sketches de exemplo e projeto de exemplo | 🟡 |
 | F8 | C#, FBD/SFC, IHM, processos, Tauri (PWA entregue na F2.1) | ⏳ |
 
 ## Entregue: módulo IHM (F5.2) — uso em [HMI.md](HMI.md)
@@ -93,6 +93,8 @@ Decisões da avaliação (2026-12):
 Ainda pendente:
 4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador (vai com a F7.1).
 5. Evoluções do orçamento, se fizerem falta: limite em contatos (`contact`, ex.: canal do ULN2003 ~500 mA, contato de relé), consumo próprio do CLP/módulos e corrente das entradas, subtensão em entrada (24 V lendo 5 V como 0).
+
+**Entregue (F7.1, Arduino Uno)** — ver [ADR 0011](adr/0011-firmware-como-dado-em-emulador.md), ficha em `components/arduino-uno` e o behavior `mcu` no [COMPONENT-SDK](COMPONENT-SDK.md#microcontrolador-mcu-f71). Os pré-requisitos abaixo foram cumpridos; o spike rodou em Node num PC (~11× tempo real) — falta medir num celular de entrada. Pendentes: `.hex` dos sketches de exemplo, projeto de exemplo, decisão sobre os 70 mA no IN do `relay-module-5v-1ch` (ver `TRACKING.md`).
 
 Pré-requisitos da F7.1 (Arduino):
 1. F7.0 completa (regras entregues; falta o item 4, que nasce junto com o GPIO).

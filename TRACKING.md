@@ -34,9 +34,9 @@
       (ver "Decisões"), ADC, PWM como valor médio, sobretensão, pino flutuante, sobrecarga por
       pino, reset/perda de alimentação; testes de integração (blink→LED, botão pull-up,
       24 V no pino, módulo relé ativo em nível baixo, curto saída×GND).
-- [ ] **A5** Web: carregar `.hex` por instância (arquivo + firmwares de exemplo), face da placa
+- [x] **A5** Web: carregar `.hex` por instância (arquivo + firmwares de exemplo), face da placa
       (LED L/D13, TX/RX, alimentação, duty PWM), monitor serial, worker com orçamento de ciclos.
-- [ ] **A6** Exemplo `examples/arduino-*.project.json`, docs (README, COMPONENT-SDK, ROADMAP,
+- [~] **A6** (docs ✅; exemplo e medição em celular pendentes — dependem dos `.hex`) Exemplo `examples/arduino-*.project.json`, docs (README, COMPONENT-SDK, ROADMAP,
       CHANGELOG), verificação no navegador e desempenho.
 - [ ] **A7** PR para `main`, merge, conferir deploy do GitHub Pages.
 
@@ -62,17 +62,10 @@
 
 ### Próximo passo
 
-A5 — web (`apps/web`). Pontos de partida:
-- Worker: `apps/web/src/sim/` (`protocol.ts`, worker e `useSimulation.ts`). Expor `mcuStatus`, `mcuSerialTake`,
-  `mcuSerialWrite`, `setFirmware` da engine (API pública em `packages/engine/src/simulation.ts`, seção
-  "microcontroladores"). Publicar status/serial junto do frame (já limitado a ~30 ms).
-- Painel do componente (onde hoje fica o botão "Programa" do CLP): botão **Carregar firmware (.hex)** (input file,
-  lê texto, chama `setFirmware`; erro `HexError` aparece com o número da linha), nome do firmware atual, e lista
-  de firmwares de exemplo (quando A1 tiver os `.hex`). Salvar em `project.components[i].firmware`.
-- **Monitor serial** (modal como o editor do CLP): texto recebido, campo para enviar, limpar.
-- Face do componente (`apps/web/src/components/Device.tsx`): sem `if (type === 'arduino')` — desenhar a partir do
-  behavior `mcu` (LED L via `levelState`/`indicatorState` já funciona; acrescentar duty dos pinos em PWM e "sem firmware").
-- Biblioteca: `arduino-uno`, `led-5v-red`, `relay-module-5v-1ch-low` já entram pelo catálogo (pasta components/).
+A7 — PR `feat/f7-1-arduino` → `main` e merge (autorizado pelo usuário), conferir o deploy do GitHub Pages.
+Depois, com os `.hex` (ver Pendências/A1): commitar os `.hex` ao lado dos `.ino`, criar
+`examples/arduino-*.project.json` (o `firmware` vai embutido no projeto), oferecer os firmwares de exemplo
+no McuDialog, testes da engine com os sketches reais (delay/Serial/analogRead) e medir desempenho num celular.
 
 ### Pendências / dúvidas em aberto
 
@@ -92,6 +85,12 @@ A5 — web (`apps/web`). Pontos de partida:
 
 ### Log (mais recente em cima)
 
+- 2026-12-18 — Claude: A5 pronto e docs do A6. Web: protocolo/worker/useSimulation com `firmware`/`serial` e
+  `frame.mcu`/`frame.serial`; `components/McuDialog.tsx` (carregar/remover .hex com validação, monitor serial,
+  pinos em uso); `McuFace` no Device.tsx (genérico por behavior `mcu`); botão "Firmware · Serial" no Inspector;
+  altura da face em geometry.ts. Verificado no Chrome headless (na nuvem do Claude) com um .hex montado pelo
+  `asm.ts`: serial "Ola", PWM 25 % no D6 com LED aceso, HEX inválido recusado com a linha, sem erros no console.
+  README/CHANGELOG/ROADMAP atualizados. check: 22 arquivos, 229 testes; build ok.
 - 2026-12-18 — Claude: A4 pronto. Engine: `McuController`, fatia de E/S de 1 ms (`MCU_IO_QUANTUM_MS`) no laço
   de `advance()` (ordem: processo → temporizador → CLP → MCU), pinos em `buildNets` (HIGH/PWM→5V, LOW→GND),
   leitura de rede com pull-up no próprio chip (pino solto segue o PORT na hora), ADC, PWM (janela de 20 fatias,
