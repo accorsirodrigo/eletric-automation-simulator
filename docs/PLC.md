@@ -55,12 +55,24 @@ O CLI headless (`packages/modbus/src/cli.ts`) avança o tempo junto do relógio 
 | Contadores | C0..C7 (bit = Q / QU); `C0.CV` = valor atual | ✓ | via CTU/CTD/CTUD |
 | Malhas PID | PID0..PID1; `PID0.OUT` = saída calculada | ✓ (número) | via bloco PID |
 | Words INT16 | MW0..MW15 | ✓ (número) | ✓ (`MW0 := expr;`, MOVE) e via Modbus |
+| Memórias REAL (float32) | MD0..MD15 | ✓ (número) | ✓ (`MD0 := expr;`, MOVE, matemática, SCALE, PID) e via Modbus |
 | Analógicas | AI0 (V), AI1 (mA) | ✓ (número) | — |
 | Saídas analógicas | AQ0.. (com módulo AQ2) | ✓ (número) | ✓ (`AQ0 := expr;`, MOVE) |
 
-Quantidades vêm do manifesto (`memoryBits`, `memoryWords`, `timers`, `counters`, `pidLoops`, listas de I/O) — outro CLP com 16 entradas é só outro manifesto. `counters` e `pidLoops` são opcionais (ausente = 0; o editor esconde os blocos).
+Quantidades vêm do manifesto (`memoryBits`, `memoryWords`, `memoryReals`, `timers`, `counters`, `pidLoops`, listas de I/O) — outro CLP com 16 entradas é só outro manifesto. `counters` e `pidLoops` são opcionais (ausente = 0; o editor esconde os blocos).
 
-**Operandos numéricos** (comparações, MOVE, matemática, SCALE, PID, PT/PV de temporizadores e contadores): constante ou `AIx`, `MWx`, `AQx`, `Tx.ET`, `Cx.CV`, `PIDx.OUT`.
+**Operandos numéricos** (comparações, MOVE, matemática, SCALE, PID, PT/PV de temporizadores e contadores): constante ou `AIx`, `MWx`, `MDx`, `AQx`, `Tx.ET`, `Cx.CV`, `PIDx.OUT`.
+
+### Memórias REAL (MD)
+
+`MDx` guarda números com casas decimais (REAL de 32 bits, IEEE-754), para ganhos, setpoints e grandezas de processo sem escalar por 10/100 numa MW. Destinos MD **não** arredondam nem saturam em INT16: o valor é arredondado para float32 (como no Modbus) e satura em ±3,4·10³⁸. Expressão inválida (sinal ausente, divisão por zero, NaN) não escreve. Escrita externa (Modbus/IHM) aceita só número finito. CLPs sem `memoryReals` continuam iguais; programas existentes não mudam.
+
+```
+MD0 := SCALE(AI1, 4, 20, 0, 100);   // nível em % com decimais
+PID0(SP := MD1, PV := MD0, KP := MD2, TI := MD3, ..., OUT => AQ0);
+```
+
+Em Ladder, `"MD0"` vale como operando e como destino de MOVE/ADD/SUB/MUL/DIV/LIMIT/SCALE e saída do PID.
 
 ## Módulos de expansão
 
@@ -134,8 +146,12 @@ Estilo PID_Compact simplificado, posicional, calculado a cada `sampleMs` de **te
 - Saída = P + I + D limitada a `outMin..outMax`. **Anti-windup**: com a saída saturada, a integral fica limitada ao que cabe na faixa — a saída sai da saturação assim que o erro inverte.
 - **Manual** (`manual` = bit em 1): saída = `manualValue` (limitado); a integral acompanha para voltar ao automático sem degrau.
 - **EN** (condição da rede) falso: malha congelada (não calcula nem escreve). PV inválido (`AIx` ausente): mantém a saída e sinaliza `PV inválido` no monitor.
-- Kp, Ti, Td, SP e PV aceitam operandos (ex.: SP em `MW0` escrito pelo SCADA; Kp em `MW5` com `MUL`/`DIV` antes, se precisar de casas decimais).
+- Kp, Ti, Td, SP e PV aceitam operandos (ex.: SP em `MD0` ou `MW0` escrito pelo SCADA; Kp com casas decimais em `MD2`).
 - Estado por instância `PIDx` (manifesto `pidLoops`). O monitor e o Modbus mostram SP, PV e saída.
+
+### Malha fechada com processo simulado
+
+Os componentes da categoria **Processos** (tanque, forno — ver [COMPONENT-SDK.md](COMPONENT-SDK.md#processos-simulados)) fecham a malha na bancada: o transmissor do processo vai na AI, o programa calcula e a AQ comanda a válvula/potência. Exemplos: `processo-tanque-pid-nivel` (Ladder: AI → SCALE em MD → PID com Kp/Ti em MD → AQ 4–20 mA na válvula) e `processo-forno-pid` (ST: PID 0–10 V ou liga/desliga com histerese no SSR, termostato NF de segurança em série).
 
 ## Ladder (formato JSON no projeto)
 
@@ -264,5 +280,4 @@ import { compileSt, compileLadder, ladderToSt, PlcRuntime } from '@quadrolab/plc
 ## Próximos passos
 
 - Ladder: blocos com mais de uma entrada booleana desenhados como caixas com pinos (hoje R/LD/CD são bits por endereço), ENO.
-- REAL em memória (MD) para ganhos e setpoints com casas decimais sem escalar por MW.
 - Contadores e PID retentivos configuráveis; autoajuste do PID.

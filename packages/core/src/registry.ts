@@ -175,6 +175,48 @@ export function validateManifest(input: unknown): string[] {
         needNumberEngineState(where, b.state);
         if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
         break;
+      case 'process': {
+        needNumberEngineState(where, b.state);
+        if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
+        if (b.model === 'first-order' && b.timeConstantS === undefined) issues.push(`${where}: first-order exige timeConstantS`);
+        if (b.model === 'integrator' && (b.timeConstantS !== undefined || b.base !== undefined)) issues.push(`${where}: timeConstantS/base só valem para first-order`);
+        b.inputs.forEach((inp, k) => {
+          if (inp.state === undefined) return;
+          const s = states.get(inp.state);
+          const w = `${where} inputs[${k}]`;
+          if (!s) issues.push(`${w}: estado "${inp.state}" não existe`);
+          else if (inp.state === b.state) issues.push(`${w}: o processo não pode ser entrada de si mesmo`);
+          else if (s.type === 'number') {
+            const lo = inp.min ?? s.control?.min;
+            const hi = inp.max ?? s.control?.max;
+            if (lo === undefined || hi === undefined) issues.push(`${w}: informe min/max do estado "${inp.state}"`);
+            else if (!(lo < hi)) issues.push(`${w}: faixa inválida`);
+          } else if (inp.min !== undefined || inp.max !== undefined) issues.push(`${w}: min/max só valem para estado number`);
+        });
+        break;
+      }
+      case 'analog-transmitter': {
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        const s = states.get(b.state);
+        if (!s) issues.push(`${where}: estado "${b.state}" não existe`);
+        else if (s.type !== 'number') issues.push(`${where}: estado "${b.state}" precisa ser number`);
+        if (b.rangeMin === b.rangeMax) issues.push(`${where}: rangeMin e rangeMax iguais`);
+        if (b.outMin === b.outMax) issues.push(`${where}: outMin e outMax iguais`);
+        break;
+      }
+      case 'threshold': {
+        const s = states.get(b.input);
+        if (!s) issues.push(`${where}: estado "${b.input}" não existe`);
+        else if (s.type !== 'number') issues.push(`${where}: estado "${b.input}" precisa ser number`);
+        if (typeof b.at === 'string') {
+          const a = states.get(b.at);
+          if (!a) issues.push(`${where}: estado "${b.at}" não existe`);
+          else if (a.type !== 'number') issues.push(`${where}: estado "${b.at}" precisa ser number`);
+        }
+        needEngineState(where, b.state);
+        break;
+      }
       case 'plc-runtime': {
         needTerminal(where, b.supply.positive);
         needTerminal(where, b.supply.negative);
@@ -194,11 +236,15 @@ export function validateManifest(input: unknown): string[] {
             ['coil', 'memórias M', mb.memory, b.memoryBits],
             ['discrete-input', 'entradas I', mb.inputs, b.digitalInputs.length],
             ['holding-register', 'words MW', mb.words, b.memoryWords ?? 0],
+            ['holding-register', 'memórias REAL MD', mb.reals ?? 0, mb.reals === undefined ? 0 : (b.memoryReals ?? 0) * 2],
             ['input-register', 'analógicas (bruto)', mb.analogRaw, nAi],
             ['input-register', 'analógicas (float)', mb.analogFloat, nAi * 2],
             ['input-register', 'temporizadores (ms)', mb.timerElapsed, b.timers * 2],
             ['input-register', 'saídas analógicas (float)', mb.analogOutFloat ?? 0, mb.analogOutFloat === undefined ? 0 : (b.analogOutputs ?? []).length * 2],
+            ['input-register', 'contadores (CV)', mb.counterValue ?? 0, mb.counterValue === undefined ? 0 : b.counters ?? 0],
+            ['input-register', 'malhas PID (float)', mb.pidFloat ?? 0, mb.pidFloat === undefined ? 0 : (b.pidLoops ?? 0) * 6],
           ];
+          if ((b.memoryReals ?? 0) > 0 && mb.reals === undefined) issues.push(`${where}: modbus.reals obrigatório com memoryReals`);
           if ((b.analogOutputs ?? []).length && mb.analogOutFloat === undefined) issues.push(`${where}: modbus.analogOutFloat obrigatório com saídas analógicas`);
           for (const [i, a] of ranges.entries()) {
             if (a[2] + a[3] > 65536) issues.push(`${where}: modbus ${a[1]} passa de 65535`);

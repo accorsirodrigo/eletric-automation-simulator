@@ -59,6 +59,7 @@ Endereços base 0 no protocolo. "Notação" é a convenção 1-based usada em SC
 | Q0..Q3 | Coils | 0–3 | 00001–00004 | bool | leitura (escrita → exceção 02) |
 | M0..M7 | Coils | 100–107 | 00101–00108 | bool | leitura/escrita |
 | MW0..MW15 | Holding registers | 0–15 | 40001–40016 | INT16 com sinal | leitura/escrita |
+| MD0..MD15 | Holding registers | 100–131 | 40101–40132 | FLOAT32 (2 regs cada) | leitura/escrita |
 | AI0, AI1 (bruto) | Input registers | 0–1 | 30001–30002 | INT16 0–27648 | leitura |
 | AI0, AI1 (engenharia) | Input registers | 100–103 | 30101–30104 | FLOAT32 (2 regs) | leitura |
 | T0..T3 decorrido | Input registers | 200–207 | 30201–30208 | UINT32 ms (2 regs) | leitura |
@@ -73,7 +74,8 @@ Endereços base 0 no protocolo. "Notação" é a convenção 1-based usada em SC
 - **Ordem das words** (float32/uint32): `ABCD` (word alta primeiro, o padrão) ou `CDAB` (word swap), em `modbus.wordOrder` ou no painel Modbus.
 - **Q é do programa**: o CLP reescreve as saídas a cada ciclo, por isso a escrita é recusada. Para comandar o CLP, escreva em **M** (comandos) ou **MW** (setpoints) e leia no programa.
 - **Escritas** valem a partir do próximo ciclo de varredura.
-- **Contadores e PID** são só leitura: PIDx ocupa 6 registradores a partir de `pidFloat + 6·x` (SP, PV, saída). PV inválido = NaN. Para ajustar setpoint/ganhos pelo SCADA, aponte o bloco para uma MW (`"sp": "MW0"`) e escreva no holding register. Áreas opcionais no manifesto (`counterValue`, `pidFloat`); com até 8 módulos AQ2 as AQ vão até o IR 333, antes dos contadores em 400.
+- **Contadores e PID** são só leitura: PIDx ocupa 6 registradores a partir de `pidFloat + 6·x` (SP, PV, saída). PV inválido = NaN. Para ajustar setpoint/ganhos pelo SCADA, aponte o bloco para uma MD (`"sp": "MD0"`, float32 no HR 100) ou MW e escreva no holding register.
+- **MD (REAL)**: MDx ocupa 2 holding registers a partir de `reals + 2·x` (área opcional `modbus.reals` no manifesto, obrigatória quando há `memoryReals`), na ordem de words do projeto (`wordOrder`). Escreva os dois registradores com FC16; com FC06 numa metade, a outra é mantida. NaN/infinito é recusado (exceção 03). Áreas opcionais no manifesto (`counterValue`, `pidFloat`); com até 8 módulos AQ2 as AQ vão até o IR 333, antes dos contadores em 400.
 
 O mapa vem do manifesto (`plc-runtime.modbus`). Um CLP de outro fabricante, com outro layout, é só outro manifesto; a validação recusa áreas sobrepostas.
 
@@ -121,6 +123,7 @@ FC04  unit 1  addr 100  qty 2   → AI0 em V (float32 ABCD)
 FC03  unit 1  addr 0    qty 16  → MW0..MW15
 FC05  unit 1  addr 100  FF00    → M0 = 1 (comando)
 FC06  unit 1  addr 1    0x01F4  → MW1 = 500 (setpoint)
+FC16  unit 1  addr 100  0x4248 0x0000 → MD0 = 50.0 (float32 ABCD)
 ```
 
 ## Exemplo de cliente em Rust

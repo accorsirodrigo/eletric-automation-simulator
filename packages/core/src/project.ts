@@ -14,13 +14,16 @@ export function validateProject(project: Project, registry: ComponentRegistry): 
     if (!registry.has(c.type)) issues.push(`componente "${c.id}": tipo "${c.type}" não registrado`);
     instances.set(c.id, c.type);
     if (c.states && registry.has(c.type)) {
-      const defs = registry.get(c.type).states ?? [];
+      const m = registry.get(c.type);
+      const defs = m.states ?? [];
+      // condição inicial de processo simulado (nível, temperatura) pode ser definida por instância
+      const processStates = new Set(m.behaviors.flatMap((b) => (b.type === 'process' ? [b.state] : [])));
       for (const [sid, value] of Object.entries(c.states)) {
         const def = defs.find((s) => s.id === sid);
         if (!def) issues.push(`componente "${c.id}": estado inicial "${sid}" não existe`);
-        else if (!def.control) issues.push(`componente "${c.id}": estado "${sid}" é calculado, não pode ter valor inicial`);
+        else if (!def.control && !processStates.has(sid)) issues.push(`componente "${c.id}": estado "${sid}" é calculado, não pode ter valor inicial`);
         else if (typeof value !== def.type) issues.push(`componente "${c.id}": estado "${sid}" espera ${def.type}`);
-        else if (def.control.kind === 'selector' && !def.control.options?.some((o) => o.value === value)) {
+        else if (def.control?.kind === 'selector' && !def.control.options?.some((o) => o.value === value)) {
           issues.push(`componente "${c.id}": posição ${String(value)} inválida para "${sid}"`);
         }
       }

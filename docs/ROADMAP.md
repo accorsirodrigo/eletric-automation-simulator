@@ -15,7 +15,7 @@
 | F5.2 | **IHM**: módulo de telas de operação em janela separada, falando Modbus com o CLP — ver abaixo | ✅ |
 | F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em folhas A3 — SVG, PDF (impressão) e DXF; folha de I/O do CLP; multi-folhas com referências cruzadas — ver abaixo | ✅ |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
-| F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
+| F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD) ✅ · processos simulados (tanque, forno) por behaviors `process`/`analog-transmitter`/`threshold` ✅ — ver [ADR 0007](adr/0007-processos-simulados.md) | ✅ |
 | F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
 | F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
 | F8 | C#, FBD/SFC, IHM, processos, Tauri (PWA entregue na F2.1) | ⏳ |

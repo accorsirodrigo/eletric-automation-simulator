@@ -205,6 +205,7 @@
       },
       "memoryBits": 8,
       "memoryWords": 16,
+      "memoryReals": 16,
       "timers": 4,
       "counters": 8,
       "pidLoops": 2,
@@ -224,7 +225,8 @@
         "analogRawFullScale": 27648,
         "analogOutFloat": 300,
         "counterValue": 400,
-        "pidFloat": 500
+        "pidFloat": 500,
+        "reals": 100
       }
     }
   ],

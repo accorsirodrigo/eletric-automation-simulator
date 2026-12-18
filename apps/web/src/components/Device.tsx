@@ -1,4 +1,4 @@
-import type { AnalogMeterBehavior, ComponentInstance, PlcExpansionBehavior, PlcRuntimeBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
+import type { AnalogMeterBehavior, ComponentInstance, ComponentManifest, PlcExpansionBehavior, PlcRuntimeBehavior, ProcessBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
 import type { StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import { manifestOf } from '../catalog';
@@ -46,6 +46,7 @@ export function Device(p: Props) {
   const expansion = m.behaviors.find((b): b is PlcExpansionBehavior => b.type === 'plc-expansion');
   const meter = m.behaviors.find((b): b is AnalogMeterBehavior => b.type === 'analog-meter');
   const timers = m.behaviors.filter((b): b is TimerBehavior => b.type === 'timer' && !!b.elapsed);
+  const processes = m.behaviors.filter((b): b is ProcessBehavior => b.type === 'process');
   // endereço global de cada borne de I/O do módulo (ex.: borne I0 do DI8 no slot 1 → I4)
   const globalOf = (terminal: string) => {
     if (!expansion || !p.bus) return undefined;
@@ -91,6 +92,7 @@ export function Device(p: Props) {
         <div className="device-content" onPointerDown={stop}>
           {plc && <PlcFace plc={plc} mem={p.plc} states={p.states} running={p.running} onProgram={p.onProgram} onControl={p.onControl} />}
           {expansion && <ModuleFace b={expansion} bus={p.bus} powered={p.running && p.states[expansion.poweredState] === true} />}
+          {processes.map((b) => <ProcessFace key={b.state} m={m} b={b} states={p.states} running={p.running} />)}
           {meter && <MeterFace b={meter} value={p.running ? (p.states[meter.state] as number) : undefined} />}
           {motor && <MotorFace running={p.running && p.states[motor.state] === true} reverse={motor.reverseState ? p.states[motor.reverseState] === true : false} />}
           {!plc && controls.map((s) => <Control key={s.id} def={s} value={p.states[s.id] ?? s.default} running={p.running} onChange={(v) => p.onControl(s.id, v)} />)}
@@ -225,6 +227,41 @@ function TimerFace({ b, states, running }: { b: TimerBehavior; states: Record<st
     <div className={`timer-face ${counting ? 'counting' : ''}`} title="Tempo decorrido / tempo ajustado (tempo virtual da simulação)">
       <span className="timer-value">{s(elapsed)}/{s(preset)} s</span>
       <div className="meter-track"><div className="timer-fill" style={{ width: `${pct * 100}%` }} /></div>
+    </div>
+  );
+}
+
+/**
+ * Face genérica de processo simulado: valor e barra da variável, marcas dos limiares
+ * (behaviors threshold) e chips dos estados boolean calculados (bomba, chaves de nível...).
+ */
+function ProcessFace({ m, b, states, running }: { m: ComponentManifest; b: ProcessBehavior; states: Record<string, StateValue>; running: boolean }) {
+  const raw = states[b.state];
+  const v = typeof raw === 'number' ? raw : Number.NaN;
+  const pct = Number.isFinite(v) ? Math.max(0, Math.min(1, (v - b.min) / (b.max - b.min))) : 0;
+  const marks = m.behaviors.flatMap((x) => {
+    if (x.type !== 'threshold' || x.input !== b.state) return [];
+    const at = typeof x.at === 'number' ? x.at : Number(states[x.at]);
+    const f = (at - b.min) / (b.max - b.min);
+    return Number.isFinite(f) && f > 0 && f < 1 ? [{ id: x.state, f }] : [];
+  });
+  const chips = (m.states ?? []).filter((s) => s.type === 'boolean' && !s.control);
+  const label = (s: StateDef) => (s.label ?? s.id).replace(/\s*\(.*\)$/, '');
+  return (
+    <div className="process-face">
+      <div className="process-head">
+        <span>{b.label ?? m.states?.find((s) => s.id === b.state)?.label ?? b.state}</span>
+        <b>{Number.isFinite(v) ? v.toFixed(1) : '—'} <small>{b.unit}</small></b>
+      </div>
+      <div className="process-track" title={`${b.min}–${b.max} ${b.unit}`}>
+        <div className={`process-fill ${running ? 'live' : ''}`} style={{ width: `${pct * 100}%` }} />
+        {marks.map((k) => <span key={k.id} className="process-mark" style={{ left: `${k.f * 100}%` }} />)}
+      </div>
+      <div className="process-chips">
+        {chips.map((s) => (
+          <span key={s.id} className={`process-chip ${states[s.id] === true ? 'on' : ''}`} title={s.label ?? s.id}>{label(s)}</span>
+        ))}
+      </div>
     </div>
   );
 }

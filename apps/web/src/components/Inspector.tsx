@@ -241,6 +241,15 @@ export function PlcMonitor({ mem }: { mem?: PlcMemorySnapshot }) {
             ))}
           </div>
         )}
+        {Object.keys(mem.reals ?? {}).length > 0 && (
+          <div className="plc-words">
+            {Object.entries(mem.reals!).map(([k, v]) => (
+              <span key={k} className={`plc-word ${v !== 0 ? 'nz' : ''}`} title="REAL (float32)">
+                <b>{k}</b> {fmtReal(v)}
+              </span>
+            ))}
+          </div>
+        )}
         {Object.keys(mem.aout ?? {}).length > 0 && (
           <div className="plc-monitor-row">
             {Object.entries(mem.aout).map(([k, v]) => (
@@ -495,4 +504,11 @@ function NumberField(p: { label: string; value: number; min: number; max: number
 function clampInt(s: string, min: number, max: number) {
   const n = Math.round(Number(s));
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min;
+}
+
+/** REAL com até 4 casas significativas após a vírgula, sem zeros à direita. */
+function fmtReal(v: number): string {
+  if (!Number.isFinite(v)) return String(v);
+  if (Math.abs(v) >= 1e6 || (v !== 0 && Math.abs(v) < 1e-3)) return v.toExponential(3);
+  return String(Number(v.toFixed(4)));
 }

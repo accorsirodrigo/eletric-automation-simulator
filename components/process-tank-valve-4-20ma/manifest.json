@@ -1,0 +1,224 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "process-tank-valve-4-20ma",
+  "name": "Tanque simulado com válvula proporcional 4–20 mA",
+  "version": "1.0.0",
+  "category": "Processos",
+  "prefix": "TK",
+  "description": "Tanque de 0–100 % com válvula de entrada proporcional comandada por 4–20 mA, consumo de saída ajustável, chaves de nível baixo/alto e transmissor de nível 4–20 mA. Feito para malhas PID de nível.",
+  "documentation": "./docs.md",
+  "terminals": [
+    {
+      "id": "Y",
+      "role": "signal",
+      "description": "Comando da válvula de entrada — Sinal 4–20 mA (4 = fechada, 20 = 100 % aberta); ligue numa saída AQ de corrente.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "M",
+      "role": "signal",
+      "description": "Comum — Referência do comando Y e do transmissor LT; ligue ao M do CLP/módulo.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "C",
+      "role": "contact",
+      "description": "Comum das chaves de nível — Ligue ao +24 V; LSL e LSH devolvem este potencial quando atuadas.",
+      "position": {
+        "x": 0.2,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "LSL",
+      "role": "contact",
+      "description": "Chave de nível baixo — Fecha com C quando o nível fica ≤ 10 % (abre acima de 12 %).",
+      "position": {
+        "x": 0.4,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "LSH",
+      "role": "contact",
+      "description": "Chave de nível alto — Fecha com C quando o nível chega a ≥ 90 % (abre abaixo de 88 %).",
+      "position": {
+        "x": 0.6,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "LT",
+      "role": "signal",
+      "description": "Transmissor de nível — Sinal 4–20 mA proporcional a 0–100 %; ligue numa entrada AI de corrente (COM em M).",
+      "position": {
+        "x": 0.8,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "level",
+      "type": "number",
+      "default": 30,
+      "label": "Nível (%)"
+    },
+    {
+      "id": "valve",
+      "type": "number",
+      "default": 0,
+      "label": "Comando da válvula (mA)"
+    },
+    {
+      "id": "consumption",
+      "type": "number",
+      "default": 50,
+      "label": "Consumo",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "%"
+      }
+    },
+    {
+      "id": "low",
+      "type": "boolean",
+      "default": false,
+      "label": "Nível baixo (LSL)"
+    },
+    {
+      "id": "high",
+      "type": "boolean",
+      "default": false,
+      "label": "Nível alto (LSH)"
+    },
+    {
+      "id": "overflow",
+      "type": "boolean",
+      "default": false,
+      "label": "Transbordando"
+    },
+    {
+      "id": "empty",
+      "type": "boolean",
+      "default": false,
+      "label": "Vazio"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "analog-meter",
+      "signal": "current",
+      "terminals": [
+        "Y",
+        "M"
+      ],
+      "state": "valve",
+      "min": 4,
+      "max": 20,
+      "unit": "mA"
+    },
+    {
+      "type": "process",
+      "model": "integrator",
+      "state": "level",
+      "label": "Nível",
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "inputs": [
+        {
+          "state": "valve",
+          "min": 4,
+          "max": 20,
+          "gain": 5,
+          "label": "Válvula de entrada (até +5 %/s)"
+        },
+        {
+          "state": "consumption",
+          "gain": -3,
+          "label": "Consumo (até −3 %/s)"
+        }
+      ]
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "low",
+      "mode": "below",
+      "at": 10,
+      "hysteresis": 2
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "high",
+      "mode": "above",
+      "at": 90,
+      "hysteresis": 2
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "overflow",
+      "mode": "above",
+      "at": 100
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "empty",
+      "mode": "below",
+      "at": 0
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "LSL"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "low"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "LSH"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "high"
+    },
+    {
+      "type": "analog-transmitter",
+      "signal": "current",
+      "terminals": [
+        "LT",
+        "M"
+      ],
+      "state": "level",
+      "rangeMin": 0,
+      "rangeMax": 100,
+      "outMin": 4,
+      "outMax": 20
+    }
+  ],
+  "appearance": {
+    "widthMm": 120,
+    "heightMm": 160,
+    "mount": "free",
+    "bodyColor": "#0e7490",
+    "indicatorState": "overflow",
+    "indicatorColor": "#ef4444"
+  }
+}
