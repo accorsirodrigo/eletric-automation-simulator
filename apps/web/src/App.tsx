@@ -1,12 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { generateSchematicSvg, plcExpansionOf, plcRuntimeOf, resolvePlcSystems, validateProject, type PlcProgram, type Project, type TerminalRef } from '@quadrolab/core';
+import {
+  copyComponents,
+  encodeDxf,
+  generateSchematicDxf,
+  generateSchematicSheetsSvg,
+  moveComponents,
+  pasteComponents,
+  plcExpansionOf,
+  plcRuntimeOf,
+  removeFromProject,
+  resolvePlcSystems,
+  validateProject,
+  type BoardClipboard,
+  type PlcProgram,
+  type Project,
+  type RoutePoint,
+  type TerminalRef,
+  type WireRoute,
+} from '@quadrolab/core';
 import type { StateValue } from '@quadrolab/engine';
 import { examples, manifestOf, registry } from './catalog';
 import { layoutOf } from './geometry';
-import { downloadJson, downloadSvg, parseProjectFile, printSvg } from './io';
+import { downloadDxf, downloadJson, downloadSvgSheets, parseProjectFile, printSvgSheets } from './io';
 import { useSimulation } from './sim/useSimulation';
 import { emptyProject, nextTag, uid, useProjectStore } from './store';
-import { Board, type Selection } from './components/Board';
+import type { ProjectRepository } from './persistence/repository';
+import { applyUpdate, promptInstall, usePwa } from './pwa';
+import { ProjectsDialog } from './components/ProjectsDialog';
+import { Board } from './components/Board';
+import { makeSelection, selectedComponents, selectedWires, type Selection } from './selection';
 import { InfoDialog } from './components/InfoDialog';
 import { Inspector } from './components/Inspector';
 import { Library } from './components/Library';
@@ -16,8 +38,13 @@ import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
 type Drawer = 'library' | 'inspector' | undefined;
 
-export function App() {
-  const store = useProjectStore();
+/** Opções do esquema elétrico: data de hoje no carimbo. */
+const schematicOptions = () => ({ date: new Date().toISOString().slice(0, 10) });
+
+export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?: string; project: Project } }) {
+  const store = useProjectStore(repo, initial);
+  const pwa = usePwa();
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const { project, update } = store;
   const sim = useSimulation();
   const [selection, setSelection] = useState<Selection>();
@@ -35,6 +62,25 @@ export function App() {
       return false;
     }
   });
+  // desenho dos fios (curvo/ortogonal), preferência deste navegador; cada fio pode sobrescrever
+  const [wireStyle, setWireStyle] = useState<WireRoute>(() => {
+    try {
+      return localStorage.getItem('quadrolab:wires:style') === 'ortho' ? 'ortho' : 'curve';
+    } catch {
+      return 'curve';
+    }
+  });
+  const changeWireStyle = (v: WireRoute) => {
+    setWireStyle(v);
+    try {
+      localStorage.setItem('quadrolab:wires:style', v);
+    } catch {
+      /* sem armazenamento */
+    }
+  };
+  // área de transferência da bancada (em memória) e quantas vezes já foi colada (deslocamento)
+  const [clipboard, setClipboard] = useState<BoardClipboard>();
+  const pasteCount = useRef(0);
   const collapseLibrary = (v: boolean) => {
     setLibCollapsed(v);
     try {
@@ -56,7 +102,7 @@ export function App() {
       if (m.t === 'hmi') {
         update((d) => { d.hmi = m.hmi; });
       } else if (m.t === 'hello-hmi' || m.t === 'hello-plc') {
-        ch.postMessage({ t: 'project', project: projectRef.current } satisfies ChannelMsg);
+        ch.postMessage({ t: 'project', project: projectRef.current, id: projectIdRef.current } satisfies ChannelMsg);
         const s = simRef.current;
         ch.postMessage({ t: 'plc-live', running: s.running, plc: s.frame?.plc ?? {} } satisfies ChannelMsg);
       } else if (m.t === 'plc-apply') {
@@ -80,10 +126,12 @@ export function App() {
     channel.current?.postMessage({ t: 'plc-live', running: sim.running, plc: sim.frame?.plc ?? {} } satisfies ChannelMsg);
   }, [sim.frame, sim.running]);
   const projectRef = useRef(project);
+  const projectIdRef = useRef(store.projectId);
   useEffect(() => {
     projectRef.current = project;
-    channel.current?.postMessage({ t: 'project', project } satisfies ChannelMsg);
-  }, [project]);
+    projectIdRef.current = store.projectId;
+    channel.current?.postMessage({ t: 'project', project, id: store.projectId } satisfies ChannelMsg);
+  }, [project, store.projectId]);
 
   const openHmi = () => {
     const url = `${location.pathname}${location.search}#hmi`;
@@ -224,18 +272,72 @@ export function App() {
 
   const removeSelection = useCallback(() => {
     if (running || !selection) return;
-    if (selection.kind === 'wire') update((d) => { d.wires = d.wires.filter((w) => w.id !== selection.id); });
-    else {
-      update((d) => {
-        d.components = d.components.filter((c) => c.id !== selection.id);
-        d.wires = d.wires.filter((w) => w.from.component !== selection.id && w.to.component !== selection.id);
-        if (d.modbus) d.modbus.bindings = d.modbus.bindings.filter((b) => !b.ref.startsWith(`${selection.id}.`));
-        // módulos da CPU removida ficam soltos
-        for (const c of d.components) if (c.expansionOf === selection.id) { delete c.expansionOf; delete c.slot; }
-      });
-    }
+    const comps = selectedComponents(selection);
+    const wires = selectedWires(selection);
+    update((d) => removeFromProject(d, comps, wires));
     setSelection(undefined);
   }, [running, selection, update]);
+
+  /** Cola componentes (com fios internos), dando novas tags e deslocando; seleciona o resultado. */
+  const pasteClip = useCallback(
+    (clip: BoardClipboard, step: number) => {
+      if (running || !clip.components.length) return;
+      const r = pasteComponents(project, clip, {
+        prefixOf: (type) => (registry.has(type) ? manifestOf(type).prefix : undefined),
+        newWireId: uid,
+        offset: { dx: 20 * step, dy: 20 * step },
+      });
+      const board = project.board ?? { widthMm: 1300, heightMm: 820 };
+      for (const c of r.components) {
+        // mantém dentro da placa
+        if (!c.position || !registry.has(c.type)) continue;
+        const L = layoutOf(manifestOf(c.type));
+        c.position = { x: Math.min(c.position.x, Math.max(0, board.widthMm - L.w)), y: Math.min(c.position.y, Math.max(0, board.heightMm - L.h)) };
+      }
+      const reattached: string[] = [];
+      update((d) => {
+        d.components.push(...r.components);
+        d.wires.push(...r.wires);
+        // módulo colado sem a CPU: acopla na mesma CPU se houver vaga, no próximo slot
+        for (const [id, cpu] of r.detached) {
+          const cpuInst = d.components.find((c) => c.id === cpu);
+          const max = cpuInst ? plcRuntimeOf(registry, cpuInst.type)?.expansion?.maxModules : undefined;
+          if (!max) continue;
+          const mods = resolvePlcSystems(d, registry).systems.get(cpu)?.modules ?? [];
+          if (mods.length >= max) continue;
+          const mod = d.components.find((c) => c.id === id)!;
+          mod.expansionOf = cpu;
+          mod.slot = Math.max(0, ...mods.map((m) => m.slot)) + 1;
+          reattached.push(`${id} → ${cpu} (slot ${mod.slot})`);
+        }
+      });
+      setSelection(makeSelection(r.components.map((c) => c.id), r.wires.map((w) => w.id)));
+      const n = r.components.length;
+      notify(`${n} componente${n > 1 ? 's' : ''} colado${n > 1 ? 's' : ''}: ${r.components.map((c) => c.id).join(', ')}${reattached.length ? ` · acoplado: ${reattached.join(', ')}` : ''}`);
+    },
+    [running, project, update, notify],
+  );
+
+  const copySelection = useCallback(() => {
+    const ids = selectedComponents(selection);
+    if (!ids.length) return notify('Selecione componentes para copiar (fios vão junto quando ligam componentes copiados).', 'warn');
+    const clip = copyComponents(project, ids);
+    setClipboard(clip);
+    pasteCount.current = 0;
+    notify(`Copiado: ${ids.length} componente(s) e ${clip.wires.length} fio(s).`);
+  }, [selection, project, notify]);
+
+  const paste = useCallback(() => {
+    if (!clipboard) return;
+    pasteCount.current += 1;
+    pasteClip(clipboard, pasteCount.current);
+  }, [clipboard, pasteClip]);
+
+  const duplicateSelection = useCallback(() => {
+    const ids = selectedComponents(selection);
+    if (!ids.length) return;
+    pasteClip(copyComponents(project, ids), 1);
+  }, [selection, project, pasteClip]);
 
   const toggleRun = () => {
     if (running) return sim.stop();
@@ -252,9 +354,10 @@ export function App() {
     setProgramFor(undefined);
   };
 
-  const openProject = (p: Project, msg?: string) => {
+  /** Troca o projeto aberto. `id` = projeto salvo; sem id, entra na lista ao ser alterado (ou já, com `persist`). */
+  const openProject = (p: Project, msg?: string, opts?: { id?: string; persist?: boolean }) => {
     if (running) sim.stop();
-    store.replace(p);
+    store.load(opts?.id, p, opts);
     setSelection(undefined);
     setFitSignal((x) => x + 1);
     if (msg) notify(msg);
@@ -264,16 +367,33 @@ export function App() {
     if (!f) return;
     const r = parseProjectFile(await f.text());
     if (!r.project) return notify(r.errors.join(' · '), 'error');
-    openProject(r.project, [`"${r.project.name}" aberto.`, ...r.warnings].join(' '));
+    openProject(r.project, [`"${r.project.name}" aberto e salvo na lista de projetos.`, ...r.warnings].join(' '), { persist: true });
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]');
       if (typing) return;
+      const mod = e.ctrlKey || e.metaKey;
       if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
         e.preventDefault();
         removeSelection();
+      } else if (e.key === 'Escape' && selection) {
+        setSelection(undefined);
+      } else if (mod && e.key.toLowerCase() === 'c' && !running) {
+        if (!window.getSelection()?.toString()) {
+          e.preventDefault();
+          copySelection();
+        }
+      } else if (mod && e.key.toLowerCase() === 'v' && !running && clipboard) {
+        e.preventDefault();
+        paste();
+      } else if (mod && e.key.toLowerCase() === 'd' && !running) {
+        e.preventDefault();
+        duplicateSelection();
+      } else if (mod && e.key.toLowerCase() === 'a' && !running) {
+        e.preventDefault();
+        setSelection(makeSelection(project.components.map((c) => c.id), project.wires.map((w) => w.id)));
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !running) {
         e.preventDefault();
         if (e.shiftKey) store.redo();
@@ -285,7 +405,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selection, removeSelection, running, store]);
+  }, [selection, removeSelection, running, store, copySelection, paste, duplicateSelection, clipboard, project]);
 
   useEffect(() => {
     if (sim.error) notify(sim.error, 'error');
@@ -324,27 +444,37 @@ export function App() {
             <option value="">Exemplos…</option>
             {examples.map((e) => <option key={e.file} value={e.file}>{e.project.name}</option>)}
           </select>
+          <button title="Projetos salvos neste navegador: abrir, renomear, duplicar, excluir" onClick={() => setProjectsOpen(true)}>Projetos</button>
           <button disabled={running} onClick={() => openProject(emptyProject(), 'Quadro vazio.')}>Novo</button>
-          <button disabled={running} onClick={() => fileInput.current?.click()}>Abrir</button>
+          <button disabled={running} title="Abrir um arquivo .project.json (entra na lista de projetos)" onClick={() => fileInput.current?.click()}>Abrir</button>
           <button onClick={() => downloadJson(project.name, project)}>Exportar</button>
           <button
-            title="Exportar o esquema elétrico (SVG) do quadro montado"
+            title="Exportar o esquema elétrico em SVG (uma folha A3 por arquivo)"
             onClick={() => {
-              const svg = generateSchematicSvg(project, registry, { date: new Date().toISOString().slice(0, 10) });
-              downloadSvg(project.name, svg);
-              notify('Esquema elétrico exportado (SVG).');
+              const sheets = generateSchematicSheetsSvg(project, registry, schematicOptions());
+              downloadSvgSheets(project.name, sheets);
+              notify(sheets.length > 1 ? `Esquema elétrico exportado (SVG, ${sheets.length} folhas).` : 'Esquema elétrico exportado (SVG).');
             }}
           >
             Esquema
           </button>
           <button
-            title="Imprimir o esquema elétrico / salvar como PDF (A3)"
+            title="Imprimir o esquema elétrico / salvar como PDF (todas as folhas, A3)"
             onClick={() => {
-              const svg = generateSchematicSvg(project, registry, { date: new Date().toISOString().slice(0, 10) });
-              if (!printSvg(project.name, svg)) notify('O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.', 'warn');
+              const sheets = generateSchematicSheetsSvg(project, registry, schematicOptions());
+              if (!printSvgSheets(project.name, sheets)) notify('O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.', 'warn');
             }}
           >
             PDF
+          </button>
+          <button
+            title="Exportar o esquema elétrico em DXF (AutoCAD 2000, mm; folhas lado a lado)"
+            onClick={() => {
+              downloadDxf(project.name, encodeDxf(generateSchematicDxf(project, registry, schematicOptions())));
+              notify('Esquema elétrico exportado (DXF).');
+            }}
+          >
+            DXF
           </button>
           <button className="icon-btn" title="Desfazer (Ctrl+Z)" disabled={running || !store.canUndo} onClick={store.undo}>↶</button>
           <button className="icon-btn" title="Refazer (Ctrl+Y)" disabled={running || !store.canRedo} onClick={store.redo}>↷</button>
@@ -355,6 +485,9 @@ export function App() {
         <button className={`modbus-btn ${sim.bridge.state}`} onClick={() => setModbusOpen(true)} title="Modbus TCP">
           <span className="dot" /> Modbus{sim.bridge.state === 'connected' && sim.bridge.clients ? ` · ${sim.bridge.clients}` : ''}
         </button>
+        {pwa.canInstall && (
+          <button title="Instalar o QuadroLab como app (funciona offline)" onClick={() => void promptInstall()}>⤓ Instalar</button>
+        )}
         <span className="grow" />
         <div className="tool-group run-group">
           {running && (
@@ -396,7 +529,17 @@ export function App() {
           running={running}
           selection={selection}
           onSelect={(s) => { setSelection(s); }}
-          onMove={(id, x, y) => update((d) => { d.components.find((c) => c.id === id)!.position = { x, y }; })}
+          onMove={(moves) => update((d) => moveComponents(d, moves))}
+          onRouteWire={(id: string, points: RoutePoint[]) =>
+            update((d) => {
+              const w = d.wires.find((x) => x.id === id);
+              if (!w) return;
+              w.points = points;
+              w.route = 'ortho';
+            })
+          }
+          wireStyle={wireStyle}
+          onWireStyle={changeWireStyle}
           onConnect={connect}
           onControl={control}
           onInfo={(type, id) => setInfo({ type, id })}
@@ -423,6 +566,11 @@ export function App() {
           update={update}
           onRename={rename}
           onDelete={removeSelection}
+          onCopy={copySelection}
+          onPaste={clipboard ? paste : undefined}
+          onDuplicate={duplicateSelection}
+          onSelect={setSelection}
+          wireStyle={wireStyle}
           onInfo={(type, id) => setInfo({ type, id })}
           onProgram={setProgramFor}
           onControl={control}
@@ -470,6 +618,31 @@ export function App() {
       )}
       {modbusOpen && (
         <ModbusPanel project={project} running={running} status={sim.bridge} onConnect={sim.setBridge} update={update} onClose={() => setModbusOpen(false)} />
+      )}
+      {projectsOpen && (
+        <ProjectsDialog
+          repo={repo}
+          currentId={store.projectId}
+          currentName={project.name}
+          disabled={running}
+          onOpen={(id, p) => {
+            openProject(p, `"${p.name}" aberto.`, { id });
+            setProjectsOpen(false);
+          }}
+          onRenameCurrent={(name) => update((d) => { d.name = name; })}
+          onDeletedCurrent={(next) => {
+            if (next) openProject(next.project, `Projeto excluído. "${next.project.name}" aberto.`, { id: next.id });
+            else openProject(emptyProject(), 'Projeto excluído.');
+          }}
+          onError={(m) => notify(m, 'error')}
+          onClose={() => setProjectsOpen(false)}
+        />
+      )}
+      {pwa.updateAvailable && (
+        <div className="update-banner" role="status">
+          Nova versão do QuadroLab disponível.
+          <button className="primary" onClick={applyUpdate}>Recarregar</button>
+        </div>
       )}
       {toast && <div className={`toast ${toast.kind}`} onClick={() => setToast(undefined)}>{toast.text}</div>}
     </div>

@@ -61,6 +61,8 @@ export interface PlcPidSnapshot {
 export interface PlcMemorySnapshot {
   bits: Record<string, boolean>;
   words: Record<string, number>;
+  /** Memórias REAL MD (float32). Ausente em CLPs sem MD. */
+  reals?: Record<string, number>;
   analog: Record<string, number | null>;
   /** Saídas analógicas AQ (unidade de engenharia). */
   aout: Record<string, number>;
@@ -80,6 +82,7 @@ export interface PlcMemorySnapshot {
 export class PlcRuntime {
   private bits = new Map<string, boolean>();
   private words = new Map<string, number>();
+  private reals = new Map<string, number>();
   private analog = new Map<string, number | null>();
   private aout = new Map<string, number>();
   private timers = new Map<string, TimerState>();
@@ -113,6 +116,7 @@ export class PlcRuntime {
     );
     this.analog = new Map(this.space.analog.map((a) => [a, null]));
     this.words = new Map((this.space.words ?? []).map((a) => [a, 0]));
+    this.reals = new Map((this.space.reals ?? []).map((a) => [a, 0]));
     this.aout = new Map((this.space.analogOut ?? []).map((a) => [a, 0]));
     this.timers.clear();
     this.counters.clear();
@@ -143,6 +147,7 @@ export class PlcRuntime {
     return {
       bits: Object.fromEntries(this.bits),
       words: Object.fromEntries(this.words),
+      ...(this.reals.size ? { reals: Object.fromEntries(this.reals) } : {}),
       aout: Object.fromEntries(this.aout),
       analog: Object.fromEntries(this.analog),
       timers: Object.fromEntries(
@@ -161,7 +166,7 @@ export class PlcRuntime {
     };
   }
 
-  /** Escrita externa (Modbus/IHM) em memória M ou word MW. Entradas, saídas e timers são recusados. */
+  /** Escrita externa (Modbus/IHM) em memória M, word MW ou REAL MD. Entradas, saídas e timers são recusados. */
   writeExternal(addr: string, value: boolean | number): void {
     if (this.space.memory.includes(addr)) {
       if (typeof value !== 'boolean') throw new Error(`${addr} é bit`);
@@ -169,7 +174,11 @@ export class PlcRuntime {
     } else if ((this.space.words ?? []).includes(addr)) {
       if (typeof value !== 'number') throw new Error(`${addr} é word`);
       this.words.set(addr, toInt16(value));
-    } else throw new Error(`${addr} não aceita escrita externa (somente M e MW)`);
+    } else if ((this.space.reals ?? []).includes(addr)) {
+      if (typeof value !== 'number') throw new Error(`${addr} é REAL`);
+      if (!Number.isFinite(value)) throw new Error(`${addr}: valor REAL inválido (NaN/infinito)`);
+      this.reals.set(addr, toReal(value));
+    } else throw new Error(`${addr} não aceita escrita externa (somente M e MW, ou REAL MD)`);
   }
 
   private exec(stmts: Stmt[], dt: number): void {
@@ -186,6 +195,11 @@ export class PlcRuntime {
         case 'assignAq': {
           const v = this.num(s.e);
           if (v !== null && Number.isFinite(v)) this.aout.set(s.addr, v);
+          break;
+        }
+        case 'assignReal': {
+          const v = this.num(s.e);
+          if (v !== null && Number.isFinite(v)) this.reals.set(s.addr, toReal(v));
           break;
         }
         case 'set':
@@ -361,6 +375,7 @@ export class PlcRuntime {
       st.out = clamp(st.p + st.i + st.d);
     }
     if (s.out.k === 'aq') this.aout.set(s.out.addr, st.out);
+    else if (s.out.k === 'real') this.reals.set(s.out.addr, toReal(st.out));
     else this.words.set(s.out.addr, toInt16(st.out));
   }
 
@@ -408,6 +423,8 @@ export class PlcRuntime {
         return this.analog.get(e.addr) ?? null;
       case 'word':
         return this.words.get(e.addr) ?? 0;
+      case 'real':
+        return this.reals.get(e.addr) ?? 0;
       case 'aq':
         return this.aout.get(e.addr) ?? 0;
       case 'et':
@@ -444,6 +461,13 @@ export class PlcRuntime {
       }
     }
   }
+}
+
+/** Arredonda para REAL (float32 IEEE-754), como guardado no CLP e exposto no Modbus; satura em ±3,4e38. */
+export function toReal(v: number): number {
+  const f = Math.fround(v);
+  if (Number.isFinite(f)) return f;
+  return f > 0 ? 3.4028234663852886e38 : -3.4028234663852886e38;
 }
 
 /** Arredonda e satura em INT16 (-32768..32767), como um MOVE para INT num CLP. */

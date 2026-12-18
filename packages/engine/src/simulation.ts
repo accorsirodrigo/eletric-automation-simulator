@@ -6,8 +6,10 @@ import {
   type ComponentRegistry,
   type PlcProgram,
   type PlcRuntimeBehavior,
+  type ProcessBehavior,
   type Project,
   type StateDef,
+  type TimerBehavior,
 } from '@quadrolab/core';
 import { PlcRuntime, addressSpaceOf, compileProgram, type PlcMemorySnapshot } from '@quadrolab/plc';
 import { UnionFind } from './union-find';
@@ -15,7 +17,7 @@ import { UnionFind } from './union-find';
 export type StateValue = boolean | number;
 
 export interface Fault {
-  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch';
+  kind: 'short-circuit' | 'oscillation' | 'voltage-mismatch' | 'input-overvoltage' | 'reverse-polarity' | 'overload';
   message: string;
   components: string[];
 }
@@ -57,7 +59,21 @@ interface SourceInfo {
   component: string;
   kind: 'dc' | 'three-phase';
   voltage: number;
+  /** Capacidade declarada (power-source.maxCurrentMa). */
+  maxCurrentMa?: number;
   labels: PotentialLabel[];
+}
+
+/** Carga energizada que declara consumo (orçamento de corrente). */
+interface Draw {
+  component: string;
+  /** Identifica a carga (componente:estado; o estado é escrito por uma só carga). */
+  load: string;
+  /** Fonte que a energiza. */
+  source: string;
+  /** Nó do borne da carga que está no + dessa fonte. */
+  plusNode: string;
+  currentMa: number;
 }
 
 interface PlcController {
@@ -88,11 +104,48 @@ interface AnalogDriver {
   value: number;
 }
 
+/** Processo simulado ligado a uma instância, com o valor interno em precisão total. */
+interface ProcessRunner {
+  component: string;
+  behavior: ProcessBehavior;
+  value: number;
+  /** first-order: fator de decaimento por subpasso, exp(−h/τ). */
+  decay: number;
+}
+
+/**
+ * Subpasso fixo de integração dos processos simulados (ms de tempo virtual). Os subpassos
+ * caem numa grade absoluta (50, 100, 150 ms...), então advance(1000) e dez advance(100)
+ * produzem exatamente o mesmo resultado.
+ */
+export const PROCESS_STEP_MS = 50;
+
+/** Casas decimais do estado publicado de um processo (o valor interno mantém precisão total). */
+const PROCESS_STATE_DECIMALS = 1000;
+
 /** Faixa NAMUR NE43: corrente fora de 3,6–21 mA = falha de sinal (fio rompido/curto). */
 const CURRENT_VALID_MIN = 3.6;
 const CURRENT_VALID_MAX = 21;
 
 const term = (component: string, terminal: string) => `${component}.${terminal}`;
+
+/** Estado interno de um behavior timer (fora do snapshot; reiniciado com a simulação). */
+interface TimerRecord {
+  component: string;
+  behavior: TimerBehavior;
+  /** Início da contagem em tempo virtual (TON: condição subiu; TOF: condição caiu; TP: pulso). */
+  startAt: number | null;
+  /** TOF: saída ligada. */
+  on: boolean;
+  /** TP: condição na última avaliação (detecção de borda). */
+  prevInput: boolean;
+  /** TON com latch: já disparou (aguarda rearme). */
+  fired: boolean;
+  /** Próximo instante em que a saída muda sozinha (null = nada pendente). */
+  deadline: number | null;
+}
+
+const UNIT_MS = { ms: 1, s: 1000, min: 60000 } as const;
 
 /**
  * Simulação elétrica LÓGICA (não calcula corrente/impedância).
@@ -112,6 +165,9 @@ export class Simulation {
   private readonly moduleOf: Map<string, string>;
   private nets?: NetView;
   private now = 0;
+  private readonly timers: TimerRecord[] = [];
+  private readonly processes: ProcessRunner[] = [];
+  private nextProcessAt = PROCESS_STEP_MS;
 
   constructor(
     private readonly registry: ComponentRegistry,
@@ -129,6 +185,15 @@ export class Simulation {
       const states = new Map<string, StateValue>((m.states ?? []).map((s) => [s.id, s.default]));
       for (const [sid, v] of Object.entries(c.states ?? {})) states.set(sid, v);
       this.states.set(c.id, states);
+      for (const b of m.behaviors) {
+        if (b.type === 'timer') this.timers.push({ component: c.id, behavior: b, startAt: null, on: false, prevInput: false, fired: false, deadline: null });
+        if (b.type !== 'process') continue;
+        const v = states.get(b.state);
+        const value = Math.min(b.max, Math.max(b.min, typeof v === 'number' && Number.isFinite(v) ? v : b.min));
+        states.set(b.state, roundProcess(value));
+        const decay = b.model === 'first-order' ? Math.exp(-PROCESS_STEP_MS / ((b.timeConstantS ?? 1) * 1000)) : 1;
+        this.processes.push({ component: c.id, behavior: b, value, decay });
+      }
       const system = plcSystems.systems.get(c.id);
       if (system) {
         const plc = system.behavior;
@@ -161,12 +226,26 @@ export class Simulation {
     if (!(ms >= 0)) throw new Error('advance(ms) exige ms >= 0');
     const target = this.now + ms;
     for (;;) {
-      const due = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
-      const nextAt = Math.min(...due.map((p) => p.nextScanAt));
-      if (!due.length || nextAt > target) break;
+      const timerAt = this.nextTimerDeadline();
+      const active = [...this.plcs.values()].filter((p) => this.plcActive(p.component));
+      const plcAt = active.length ? Math.min(...active.map((p) => p.nextScanAt)) : Infinity;
+      const nextProcess = this.processes.length ? this.nextProcessAt : Infinity;
+      const nextAt = Math.min(timerAt, plcAt, nextProcess);
+      if (nextAt > target) break;
       this.now = nextAt;
+      // ordem fixa no mesmo instante (determinismo): processo (física) → temporizadores → varredura
+      let resolved = false;
+      if (nextProcess === nextAt) {
+        this.nextProcessAt = nextAt + PROCESS_STEP_MS;
+        if (this.stepProcesses()) {
+          this.solve();
+          resolved = true;
+        }
+      }
+      if (timerAt === nextAt && !resolved) this.solve();
+      if (plcAt !== nextAt) continue;
       let changed = false;
-      for (const p of due.filter((x) => x.nextScanAt === nextAt)) {
+      for (const p of active.filter((x) => x.nextScanAt === nextAt && this.plcActive(x.component))) {
         const { inputs, analog } = this.readPlcInputs(p);
         const out = p.runtime.scan(p.behavior.scanTimeMs, inputs, analog);
         if (Object.keys(out).some((q) => out[q] !== p.outputs[q])) changed = true;
@@ -178,10 +257,112 @@ export class Simulation {
       }
       if (changed) this.solve();
     }
+    const counting = this.timers.some((t) => t.deadline !== null);
     this.now = target;
+    // atualiza o tempo decorrido exibido (nenhuma saída muda: os vencimentos já foram tratados)
+    if (counting) this.solve();
     // CLPs parados/desligados não acumulam atraso de varredura
     for (const p of this.plcs.values()) if (!this.plcActive(p.component)) p.nextScanAt = this.now + p.behavior.scanTimeMs;
     return this.last;
+  }
+
+  /** Menor vencimento pendente de temporizador (Infinity = nenhum). */
+  private nextTimerDeadline(): number {
+    let at = Infinity;
+    for (const t of this.timers) if (t.deadline !== null && t.deadline > this.now && t.deadline < at) at = t.deadline;
+    return at;
+  }
+
+  /**
+   * Avalia um temporizador no instante atual: atualiza o registro interno e devolve a saída
+   * e o tempo decorrido. A saída só muda pela condição (na hora) ou por vencimento (em advance).
+   */
+  private evalTimer(t: TimerRecord): { output: boolean | undefined; elapsed: number } {
+    const b = t.behavior;
+    const input = b.inputs.every((id) => this.getState(t.component, id) === true);
+    const rawPreset = b.presetState !== undefined ? Number(this.getState(t.component, b.presetState)) * UNIT_MS[b.presetUnit ?? 's'] : b.presetMs!;
+    const preset = Number.isFinite(rawPreset) && rawPreset > 0 ? rawPreset : 0;
+    const now = this.now;
+    let output: boolean | undefined;
+    if (b.mode === 'on-delay') {
+      if (!input) {
+        t.startAt = null;
+        t.fired = false;
+      } else {
+        // latch rearmado pelo usuário com a condição ainda presente: conta de novo
+        if (b.latch && t.fired && this.getState(t.component, b.output) !== true) {
+          t.fired = false;
+          t.startAt = null;
+        }
+        if (t.startAt === null && !t.fired) t.startAt = now;
+      }
+      const done = t.startAt !== null && now >= t.startAt + preset;
+      if (b.latch) {
+        if (done && !t.fired) {
+          t.fired = true;
+          output = true; // só liga; o rearme é manual
+        }
+      } else output = done;
+      t.deadline = t.startAt !== null && !done ? t.startAt + preset : null;
+    } else if (b.mode === 'off-delay') {
+      if (input) {
+        t.startAt = null;
+        t.on = true;
+      } else if (t.on) {
+        if (t.startAt === null) t.startAt = now;
+        if (now >= t.startAt + preset) t.on = false;
+      }
+      output = t.on;
+      t.deadline = t.on && t.startAt !== null ? t.startAt + preset : null;
+    } else {
+      if (input && !t.prevInput && t.startAt === null) t.startAt = now;
+      t.prevInput = input;
+      if (t.startAt !== null && now >= t.startAt + preset && !input) t.startAt = null;
+      output = t.startAt !== null && now < t.startAt + preset;
+      t.deadline = output ? t.startAt! + preset : null;
+    }
+    const elapsed = t.startAt === null ? (b.latch && t.fired ? preset : 0) : Math.min(preset, Math.round(now - t.startAt));
+    return { output, elapsed };
+  }
+
+  /**
+   * Um subpasso de PROCESS_STEP_MS em cada processo simulado. Entradas lidas no início do
+   * subpasso (constantes por partes): integrador por Euler (exato para entrada constante) e
+   * 1ª ordem pela solução exata x ← alvo + (x − alvo)·e^(−h/τ), estável para qualquer τ.
+   * Retorna true se algum estado publicado mudou.
+   */
+  private stepProcesses(): boolean {
+    let changed = false;
+    for (const p of this.processes) {
+      const b = p.behavior;
+      let drive = 0;
+      for (const inp of b.inputs) drive += inp.gain * this.inputFraction(p.component, inp);
+      let x: number;
+      if (b.model === 'integrator') x = p.value + (drive * PROCESS_STEP_MS) / 1000;
+      else {
+        const target = (b.base ?? b.min) + drive;
+        x = target + (p.value - target) * p.decay;
+      }
+      p.value = Math.min(b.max, Math.max(b.min, x));
+      const published = roundProcess(p.value);
+      if (!Object.is(published, this.getState(p.component, b.state))) {
+        this.write(p.component, b.state, published, 'engine');
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Fração de acionamento (0..1) de uma entrada de processo. */
+  private inputFraction(component: string, inp: ProcessBehavior['inputs'][number]): number {
+    if (inp.state === undefined) return 1;
+    const v = this.getState(component, inp.state);
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    const ctl = this.getStateDef(component, inp.state)?.control;
+    const lo = inp.min ?? ctl?.min ?? 0;
+    const hi = inp.max ?? ctl?.max ?? 1;
+    if (!Number.isFinite(v) || hi === lo) return 0;
+    return Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
   }
 
   /** Troca o programa de um CLP (compila; lança PlcCompileError se inválido). */
@@ -239,21 +420,38 @@ export class Simulation {
 
   private readPlcInputs(p: PlcController): { inputs: Record<string, boolean>; analog: Record<string, number | null> } {
     const nets = this.nets!;
-    const netOf = (t: string) => nets.uf.find(term(p.component, t));
-    const mNet = netOf(p.behavior.supply.negative);
-    // fontes CC cujo 0 V é a referência (M) do CLP
-    const refSources = nets.sources.filter((s) => s.kind === 'dc' && nets.labelsByNet.get(mNet)?.has(`${s.key}-`)).map((s) => s.key);
+    const mNet = nets.uf.find(term(p.component, p.behavior.supply.negative));
     const inputs: Record<string, boolean> = {};
-    for (const di of p.system.digitalInputs) {
-      const labels = nets.labelsByNet.get(nets.uf.find(term(di.component, di.terminal)));
-      inputs[di.address] = !!labels && refSources.some((k) => labels.has(`${k}+`));
-    }
+    for (const r of this.digitalInputLevels(p, nets)) inputs[r.address] = r.value;
     const analog: Record<string, number | null> = {};
     for (const ai of p.system.analogInputs) {
       const v = this.analogAt(nets, term(ai.component, ai.terminal), mNet, ai.signal);
       analog[ai.address] = v === null ? null : Math.max(ai.min, Math.min(ai.max, v));
     }
     return { inputs, analog };
+  }
+
+  /**
+   * Nível de cada entrada digital: 1 com o + de uma fonte CC cujo 0 V é a referência (M) do CLP.
+   * Com `inputVoltage` declarado, o + de uma fonte de tensão maior é sobretensão: a entrada lê 0
+   * e `over` traz a fonte responsável (vira a falha input-overvoltage).
+   */
+  private digitalInputLevels(p: PlcController, nets: NetView): { address: string; component: string; terminal: string; nominal?: number; value: boolean; over: SourceInfo[] }[] {
+    const mNet = nets.uf.find(term(p.component, p.behavior.supply.negative));
+    const refSources = nets.sources.filter((s) => s.kind === 'dc' && nets.labelsByNet.get(mNet)?.has(`${s.key}-`));
+    return p.system.digitalInputs.map((di) => {
+      const labels = nets.labelsByNet.get(nets.uf.find(term(di.component, di.terminal)));
+      const present = labels ? refSources.filter((s) => labels.has(`${s.key}+`)) : [];
+      const over = di.inputVoltage === undefined ? [] : present.filter((s) => s.voltage > di.inputVoltage!);
+      return {
+        address: di.address,
+        component: di.component,
+        terminal: di.terminal,
+        ...(di.inputVoltage === undefined ? {} : { nominal: di.inputVoltage }),
+        value: present.length > 0 && over.length === 0,
+        over,
+      };
+    });
   }
 
   /**
@@ -376,6 +574,7 @@ export class Simulation {
         if (!Object.is(this.getState(cid, state), value)) updates.push([cid, state, value]);
       };
 
+      const draws: Draw[] = [];
       for (const [cid, m] of this.manifests) {
         for (const b of m.behaviors) {
           if (b.type === 'load') {
@@ -386,8 +585,9 @@ export class Simulation {
               if (s.kind !== 'dc' || shorted.has(s.key)) continue;
               const plus = `${s.key}+`;
               const minus = `${s.key}-`;
-              const closes = (pa.has(plus) && pb.has(minus)) || (pb.has(plus) && pa.has(minus));
-              if (!closes) continue;
+              const direct = pa.has(plus) && pb.has(minus);
+              const reversed = pb.has(plus) && pa.has(minus);
+              if (!direct && !reversed) continue;
               if (b.ratedVoltage !== undefined && b.ratedVoltage !== s.voltage) {
                 faults.push({
                   kind: 'voltage-mismatch',
@@ -396,7 +596,18 @@ export class Simulation {
                 });
                 continue;
               }
+              if (b.polarized && !direct) {
+                faults.push({
+                  kind: 'reverse-polarity',
+                  message: `${cid}: polaridade invertida — + de ${s.component} em ${b.terminals[1]} e − em ${b.terminals[0]}; não conduz (o + vai em ${b.terminals[0]})`,
+                  components: [cid, s.component],
+                });
+                continue;
+              }
               energized = true;
+              if (b.currentMa !== undefined) {
+                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), currentMa: b.currentMa });
+              }
             }
             propose(cid, b.state, energized);
           } else if (b.type === 'three-phase-load') {
@@ -437,12 +648,43 @@ export class Simulation {
             const cpu = this.moduleOf.get(cid);
             const p = cpu ? this.plcs.get(cpu) : undefined;
             propose(cid, b.poweredState, !!p && this.getState(cpu!, p.behavior.poweredState) === true);
+          } else if (b.type === 'timer') {
+            const t = this.timers.find((x) => x.component === cid && x.behavior === b)!;
+            const r = this.evalTimer(t);
+            if (r.output !== undefined) propose(cid, b.output, r.output);
+            if (b.elapsed) propose(cid, b.elapsed, r.elapsed);
+          } else if (b.type === 'threshold') {
+            const x = this.getState(cid, b.input) as number;
+            const at = typeof b.at === 'number' ? b.at : (this.getState(cid, b.at) as number);
+            const h = b.hysteresis ?? 0;
+            const on = this.getState(cid, b.state) === true;
+            let next = false;
+            if (Number.isFinite(x) && Number.isFinite(at)) {
+              next = b.mode === 'above' ? x >= (on ? at - h : at) : x <= (on ? at + h : at);
+            }
+            propose(cid, b.state, next);
           } else if (b.type === 'analog-meter') {
             const v = this.analogAt(this.nets, term(cid, b.terminals[0]), uf.find(term(cid, b.terminals[1])), b.signal);
             propose(cid, b.state, v === null ? Number.NaN : Math.round(v * 1000) / 1000);
           }
         }
       }
+
+      // entradas digitais com tensão nominal declarada: sobretensão
+      for (const p of this.plcs.values()) {
+        for (const r of this.digitalInputLevels(p, this.nets)) {
+          for (const s of r.over) {
+            const where = r.component === p.component ? `${p.component}` : `${r.component} (módulo de ${p.component})`;
+            faults.push({
+              kind: 'input-overvoltage',
+              message: `${where}: entrada ${r.address} (${r.terminal}) de ${r.nominal} V recebendo ${s.voltage} V de ${s.component} — sobretensão; a entrada lê 0`,
+              components: [...new Set([r.component, p.component, s.component])],
+            });
+          }
+        }
+      }
+
+      faults.push(...this.overloadFaults(sources, draws));
 
       // potenciais por borne para a UI
       this.potentials = new Map();
@@ -484,7 +726,54 @@ export class Simulation {
     return this.last;
   }
 
-  private buildNets(): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
+  /**
+   * Orçamento de corrente declarativo (a corrente real não é calculada):
+   * - fonte: soma de `currentMa` das cargas que ela energiza (+ e − dela na carga);
+   * - saída digital ligada de CLP/módulo: soma das cargas energizadas cujo borne + está na rede
+   *   da saída, montada sem as ligações internas das saídas (o que vem do L+ direto não conta).
+   * Passou do limite → falha `overload`. Só aviso: nenhum estado muda.
+   */
+  private overloadFaults(sources: SourceInfo[], draws: Draw[]): Fault[] {
+    const faults: Fault[] = [];
+    if (!draws.length) return faults;
+    const report = (owner: string, what: string, limit: number, list: Draw[], extra: string[]) => {
+      const total = list.reduce((a, d) => a + d.currentMa, 0);
+      if (!(total > limit)) return;
+      // mensagem curta: até 6 cargas nomeadas (a lista completa vai em components)
+      const named = list.slice(0, 6).map((d) => `${d.component} ${fmtMa(d.currentMa)}`);
+      const parts = list.length > 6 ? `${named.join(', ')} e mais ${list.length - 6}` : named.join(', ');
+      faults.push({
+        kind: 'overload',
+        message: `${owner}: sobrecarga em ${what} — ${fmtMa(total)} declarados (${parts}), limite ${fmtMa(limit)}`,
+        components: [...new Set([...extra, ...list.map((d) => d.component)])],
+      });
+    };
+    for (const s of sources) {
+      if (s.maxCurrentMa === undefined) continue;
+      report(s.component, 'fonte', s.maxCurrentMa, draws.filter((d) => d.source === s.key), [s.component]);
+    }
+    const limited = [...this.plcs.values()].flatMap((p) =>
+      this.plcActive(p.component) ? p.system.digitalOutputs.filter((q) => q.maxCurrentMa !== undefined && p.outputs[q.address]).map((q) => ({ p, q })) : [],
+    );
+    if (!limited.length) return faults;
+    const { uf } = this.buildNets(false);
+    for (const { p, q } of limited) {
+      const net = uf.find(term(q.component, q.terminal));
+      // uma carga ligada a duas fontes conta uma vez por saída
+      const seen = new Set<string>();
+      const list = draws.filter((d) => {
+        const ok = uf.find(d.plusNode) === net && !seen.has(d.load);
+        if (ok) seen.add(d.load);
+        return ok;
+      });
+      const owner = q.component === p.component ? p.component : `${q.component} (módulo de ${p.component})`;
+      report(owner, `saída ${q.address} (${q.terminal})`, q.maxCurrentMa!, list, [q.component, p.component]);
+    }
+    return faults;
+  }
+
+  /** withPlcOutputs=false monta as redes sem ligar as saídas digitais ao borne de alimentação. */
+  private buildNets(withPlcOutputs = true): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
     const uf = new UnionFind();
     const sources: SourceInfo[] = [];
     const analogSources: NetView['analogSources'] = [];
@@ -509,6 +798,7 @@ export class Simulation {
               component: cid,
               kind: 'dc',
               voltage: b.voltage,
+              ...(b.maxCurrentMa === undefined ? {} : { maxCurrentMa: b.maxCurrentMa }),
               labels: [
                 { label: `${key}+`, source: key, component: cid, terminal: b.positive, cls: `${b.kind.toUpperCase()}+${b.voltage}V` },
                 { label: `${key}-`, source: key, component: cid, terminal: b.negative, cls: '0V' },
@@ -534,11 +824,21 @@ export class Simulation {
           case 'analog-source':
             analogSources.push({ component: cid, sig: b.terminals[0], com: b.terminals[1], signal: b.signal, value: this.getState(cid, b.state) as number });
             break;
+          case 'analog-transmitter': {
+            const x = this.getState(cid, b.state) as number;
+            const lo = Math.min(b.outMin, b.outMax);
+            const hi = Math.max(b.outMin, b.outMax);
+            const lin = b.outMin + ((x - b.rangeMin) * (b.outMax - b.outMin)) / (b.rangeMax - b.rangeMin);
+            // sem valor válido: 0 (em 4–20 mA, falha NAMUR)
+            const value = Number.isFinite(lin) ? Math.min(hi, Math.max(lo, lin)) : 0;
+            analogSources.push({ component: cid, sig: b.terminals[0], com: b.terminals[1], signal: b.signal, value });
+            break;
+          }
           case 'plc-runtime': {
             // saídas tipo fonte (PNP): Q ligado conecta o borne ao + de alimentação
             const plc = this.plcs.get(cid);
             const active = this.getState(cid, b.poweredState) === true && this.getState(cid, b.runState) === true;
-            if (plc && active) {
+            if (plc && active && withPlcOutputs) {
               for (const q of plc.system.digitalOutputs) if (plc.outputs[q.address]) uf.union(term(q.component, q.supply), term(q.component, q.terminal));
             }
             // saídas analógicas: com a CPU em RUN, o valor do programa limitado à faixa; senão 0
@@ -565,6 +865,12 @@ export class Simulation {
     const change: StateChange = { component, state, value, previous, source };
     this.listeners.forEach((l) => l(change));
   }
+}
+
+const fmtMa = (ma: number) => `${Number.isInteger(ma) ? ma : ma.toFixed(1).replace('.', ',')} mA`;
+
+function roundProcess(v: number): number {
+  return Math.round(v * PROCESS_STATE_DECIMALS) / PROCESS_STATE_DECIMALS;
 }
 
 function dedupe(faults: Fault[]): Fault[] {

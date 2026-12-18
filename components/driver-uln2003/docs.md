@@ -27,6 +27,8 @@ Driver Darlington de 7 canais com saídas em coletor aberto: cada entrada de 5 V
 
 - `ch1` … `ch7` (boolean, calculados pela engine) — canal ligado
 
-> Simplificações: não há limite de corrente por canal (~500 mA no real) nem tensão de saturação; o COM (diodos) é só físico.
+> Simplificações: não há limite de corrente por canal de saída (~500 mA no real) nem tensão de saturação; o COM (diodos) é só físico.
 
-_Modelo lógico/didático: a simulação não calcula corrente. Os limites reais (ex.: ~20 mA por pino de microcontrolador) não são verificados; a tensão de acionamento sim (`ratedVoltage`). Em módulos reais a identificação dos bornes varia por fabricante._
+**Consumo declarado:** ~1 mA por entrada ligada (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
+_Modelo lógico/didático: a simulação não calcula corrente. Tensão de acionamento (`ratedVoltage`) e consumo/capacidade declarados (`currentMa`/`maxCurrentMa`, falha `overload`) são verificados como regras; o valor real depende do fabricante. Em módulos reais a identificação dos bornes varia por fabricante._

@@ -159,6 +159,7 @@ function numOf(mem: PlcMemorySnapshot | undefined, a: string): number | null | u
   if (m === 'CV') return mem.counters?.[base]?.cv ?? 0;
   if (m === 'OUT') return mem.pids?.[base]?.out ?? 0;
   if (a in mem.words) return mem.words[a];
+  if (mem.reals && a in mem.reals) return mem.reals[a];
   if (a in (mem.aout ?? {})) return mem.aout[a];
   if (a in mem.analog) return mem.analog[a];
   return undefined;
@@ -460,7 +461,7 @@ function OutputProps({ o, space, used, onChange, onClose }: { o: LadderOutput; s
       <NumInput value={(o as unknown as Record<string, number | undefined>)[key]} onChange={(v) => set({ [key]: v })} />
     </Field>
   );
-  const target = (label = 'Destino (MW/AQ)') => (
+  const target = (label = 'Destino (MW/MD/AQ)') => (
     <Field label={label}>
       <AddrSelect value={o.address} options={targets} onChange={(v) => v && set({ address: v })} />
     </Field>
@@ -567,9 +568,9 @@ function OutputProps({ o, space, used, onChange, onClose }: { o: LadderOutput; s
           <Field label="Malha">
             <AddrSelect value={o.address} options={space.pids ?? []} onChange={(v) => v && set({ address: v })} />
           </Field>
-          {operand('SP (setpoint)', 'sp', 'ex.: MW0 (escrito via Modbus/IHM)')}
+          {operand('SP (setpoint)', 'sp', 'ex.: MD0 ou MW0 (escrito via Modbus/IHM)')}
           {operand('PV (medição)', 'pv', 'ex.: AI0')}
-          <Field label="Saída (AQ/MW)">
+          <Field label="Saída (AQ/MD/MW)">
             <AddrSelect value={o.output} options={targets} onChange={(v) => v && set({ output: v })} />
           </Field>
           {number('Saída mín.', 'outMin')}

@@ -15,6 +15,8 @@ Isolador óptico: o LED de entrada (24 V entre A e K) liga o fototransistor de s
 
 - `active` (boolean, calculado pela engine) — Entrada ativa
 
-> Na simulação a saída é uma **chave** entre C e E (sem queda de tensão, sem resistor de pull-up). Para levar um nível a uma entrada, ligue o + da tensão de saída em C e a entrada em E. A polaridade da entrada não é verificada: inverter A e K também acende (limitação da simulação lógica).
+> Na simulação a saída é uma **chave** entre C e E (sem queda de tensão, sem resistor de pull-up). Para levar um nível a uma entrada, ligue o + da tensão de saída em C e a entrada em E.
 
-_Modelo lógico/didático: a simulação não calcula corrente. Os limites reais (ex.: ~20 mA por pino de microcontrolador) não são verificados; a tensão de acionamento sim (`ratedVoltage`). Em módulos reais a identificação dos bornes varia por fabricante._
+**Polaridade:** a entrada é um LED (`polarized`): + no A e − no K. Invertida não acende e gera a falha `reverse-polarity`. **Consumo declarado:** ~10 mA no LED (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
+_Modelo lógico/didático: a simulação não calcula corrente. Tensão de acionamento (`ratedVoltage`) e consumo/capacidade declarados (`currentMa`/`maxCurrentMa`, falha `overload`) são verificados como regras; o valor real depende do fabricante. Em módulos reais a identificação dos bornes varia por fabricante._

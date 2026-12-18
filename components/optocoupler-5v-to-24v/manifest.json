@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "optocoupler-5v-to-24v",
   "name": "Optoacoplador 5 V → 24 V",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Eletrônica de interface",
   "prefix": "K",
   "description": "Isolador óptico: o LED de entrada (5 V entre A e K) liga o fototransistor de saída, que conduz entre C e E. Entrada e saída ficam galvanicamente isoladas.",
@@ -56,6 +56,8 @@
   "behaviors": [
     {
       "type": "load",
+      "polarized": true,
+      "currentMa": 10,
       "terminals": [
         "A",
         "K"

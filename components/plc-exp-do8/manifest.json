@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "plc-exp-do8",
   "name": "Módulo de expansão 8 DO 24 Vcc (transistor)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Automação",
   "prefix": "SM",
   "description": "Módulo de 8 saídas digitais a transistor 24 Vcc tipo fonte (PNP). A alimentação das saídas entra em L+.",
@@ -101,6 +101,7 @@
   "behaviors": [
     {
       "type": "plc-expansion",
+      "outputMaxCurrentMa": 500,
       "poweredState": "powered",
       "outputSupply": "L+",
       "digitalOutputs": [

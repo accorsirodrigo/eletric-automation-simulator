@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "interface-relay-24vdc-1co",
   "name": "Relé de interface 24 Vcc (1 reversível, slim)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Eletrônica de interface",
   "prefix": "K",
   "description": "Relé de interface slim para trilho DIN, bobina 24 Vcc e um contato reversível seco. Usado para dar saída a relé a CLPs com saída transistor.",
@@ -65,6 +65,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 17,
       "terminals": [
         "A1",
         "A2"

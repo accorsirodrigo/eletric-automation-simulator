@@ -2,6 +2,63 @@
 
 ## Não publicado
 
+### Regras elétricas na engine (F7.0)
+
+- **Sobretensão em entrada** (`inputVoltage` em `plc-runtime`/`plc-expansion`): + de fonte acima da tensão nominal da entrada, referenciada ao M do CLP, gera a falha `input-overvoltage` e a entrada lê 0. CLP genérico (1.3.0) e módulos DI8/DI16 declaram 24 V.
+- **Polaridade** (`load.polarized`): LED/opto só liga com + no 1º borne; invertido não liga e gera `reverse-polarity`. Optoacopladores 24→5 V e 5→24 V atualizados.
+- **Orçamento de corrente declarativo:** `currentMa` nas cargas, `maxCurrentMa` nas fontes e `outputMaxCurrentMa` nas saídas digitais de CLP/módulos geram a falha `overload` (só aviso, nada desliga). A corrente real continua não calculada — ver [ADR 0007](docs/adr/0007-orcamento-de-corrente-declarativo.md).
+- **Valores declarados** nos manifestos (versões incrementadas): fonte 5 V 500 mA, fonte 24 V 5 A, saída de CLP/DO8 500 mA, módulo relé 5 V 70 mA, sinaleiros 20 mA, relés 17–36 mA, contatores 100–125 mA, LED de opto 10 mA, entrada do ULN2003 1 mA.
+- **Exemplo** `orcamento-corrente`: fonte 5 V com módulos relé e saída Q0 com contatores; chaves que passam do limite e mostram a falha.
+- **Docs:** regras elétricas em `docs/COMPONENT-SDK.md`, `docs/PLC.md`, fichas dos componentes, README e ROADMAP (F7.0 entregue, exceto relé ativo em nível baixo, que vai com a F7.1).
+
+### Projetos em IndexedDB e PWA offline (F2.1)
+
+- **Lista de projetos** (botão **Projetos**): vários projetos salvos neste navegador em IndexedDB, com data de alteração, abrir, renomear, duplicar e excluir (com confirmação). Sem o limite de ~5 MB do localStorage e sem travar a UI ao salvar.
+- **Migração automática** do autosave antigo (`quadrolab:project:v1`) na primeira abertura; a chave antiga fica como cópia de segurança.
+- Exemplos e **Novo** só entram na lista quando alterados; **Abrir** (arquivo) salva na hora. Trocar de projeto zera o desfazer.
+- **Fallback** para localStorage quando o IndexedDB não está disponível (ex.: alguns modos privados); `?storage=localstorage` força o fallback.
+- Janelas da IHM (`#hmi`) e do editor do CLP (`#plc=<tag>`) recebem o projeto ao vivo pelo BroadcastChannel e, sem a principal aberta, leem o projeto atual do armazenamento.
+- **PWA offline:** manifest com ícones, service worker gerado no build (sem dependências novas) com pré-cache do app inteiro; funciona sem internet depois da primeira visita, na raiz e no subcaminho do GitHub Pages. Aviso **Nova versão disponível — Recarregar** e botão **⤓ Instalar** quando o navegador oferece.
+- Testes do repositório de projetos (memória e localStorage, migração, cota estourada) em `apps/web/test`. ADR 0008.
+
+### Temporizadores e relé térmico por tempo (F3)
+
+- **Behavior `timer`** na engine, em tempo virtual: modos `on-delay` (TON), `off-delay` (TOF) e `pulse` (TP); condição = E de estados boolean; tempo fixo (`presetMs`) ou ajustável por instância (`presetState` + `presetUnit`); tempo decorrido em `elapsed`; `latch` para disparo com rearme manual. Vencimentos são eventos no instante exato de `advance`, então vários passos pequenos dão o mesmo resultado que um grande. ADR 0009.
+- **Componentes novos:** relé temporizador 24 Vcc com retardo na energização (`timer-relay-24vdc-on-delay`) e na desenergização (`timer-relay-24vdc-off-delay`), bornes A1/A2 e contato 15-16/18, ajuste de 0,5 a 60 s.
+- **Relé térmico 1.2.0:** "Sobrecarga simulada" + "Tempo de disparo" (1–60 s). Desarma sozinho após o tempo, fica desarmado até o rearme (desligar o TRIP). O TRIP manual continua igual e projetos antigos não mudam (sobrecarga desligada por padrão). A simulação não calcula corrente: a sobrecarga é um comando do usuário (ver ficha).
+- **Bancada:** a face de qualquer componente com `timer` mostra decorrido/ajuste e uma barra de progresso; a altura da face cresce com os controles.
+- **Exemplo** `partida-temporizada-termico`: partida direta com sinaleiro "motor em regime" após 5 s (TON) e sinaleiro de falha térmica (97-98).
+- **Skill `novo-componente`:** agora cria temporizadores TON/TOF e componentes com disparo por tempo; `teste-rapido.ts` aceita passos `"advance": ms`.
+
+### Esquema elétrico: DXF, folha do CLP e várias folhas (F5.3)
+
+- **Folhas A3** (mm) com moldura, colunas numeradas e carimbo (projeto, data, autor, revisão, **folha n/N**). O circuito quebra em folhas de 14 colunas sem partir o motor.
+- **Referências cruzadas `folha.coluna`** (`/2.3`): bobina ↔ contatos casados pelo estado que comanda cada contato (funciona com drivers de vários canais, como o ULN2003); redes que continuam em outra folha terminam com `→ 3.1` / `2.14 ←`; pontos de I/O apontam para a folha do CLP.
+- **Folha de I/O do CLP**: rack (CPU + módulos por slot, faixas de endereço) e régua de entradas e saídas com endereço global, módulo:borne, o que está ligado, descrição, faixa analógica e referência ao circuito; pontos livres como "reserva".
+- **Botão DXF**: AutoCAD 2000 (AC1015), unidades em mm, camadas (MOLDURA, BARRAMENTOS, FIOS, SIMBOLOS, TEXTOS, REFERENCIAS, TABELAS), folhas lado a lado; gerado sem biblioteca a partir do mesmo desenho do SVG.
+- **Esquema** baixa um SVG por folha; **PDF** imprime todas as folhas (uma por página A3).
+- Listas de materiais e de fios em folha própria, continuando com cabeçalho repetido.
+- Correções: elementos com um polo solto (canal livre de driver, contato reserva) não aparecem mais pendurados; barramentos de fontes diferentes no mesmo nível (24 V e 5 V) não se sobrepõem.
+- API do core: `buildSchematicModel` (agora paginado, com `sheets`, `plcs`, `lists`), `buildSchematicDrawing`, `generateSchematicSheetsSvg`, `generateSchematicDxf`, `encodeDxf`; `generateSchematicSvg` continua (todas as folhas num só SVG).
+
+### Bancada: fios ortogonais, multi-seleção e copiar/colar (F2.1)
+
+- **Fios ortogonais:** segmentos horizontais/verticais estilo diagrama de painel. O fio sai do borne na direção natural e a rota automática evita atravessar os componentes. Botão ∿/⌐ na placa alterna a preferência global (guardada no navegador); cada fio pode forçar curvo ou ortogonal no painel.
+- **Ajuste da rota:** com um fio ortogonal selecionado, arraste as alças dos trechos. Os pontos de dobra ficam no projeto (`wire.points`, opcional) e acompanham quando o grupo é movido; "Refazer rota automática" volta ao automático.
+- **Multi-seleção:** Shift+arrastar no fundo marca uma área; Ctrl/Shift+clique soma ou remove; Ctrl+A seleciona tudo; Esc limpa. No celular, o botão ⬚ liga o modo seleção (arrastar marca a área, tocar soma/remove). Arrastar um dos selecionados move o grupo; Delete exclui todos.
+- **Copiar/colar/duplicar:** Ctrl+C, Ctrl+V, Ctrl+D ou botões no painel. Leva os fios entre os componentes copiados, gera tags novas pelo prefixo (K1 → próximo K livre), desloca a cópia e preserva programa do CLP, estados iniciais, cores e rótulos. Módulo de expansão copiado com a CPU acopla na cópia; sozinho, acopla na mesma CPU se houver vaga.
+- **Formato do projeto:** `Wire.route` (`curve` | `ortho`) e `Wire.points` opcionais, validados em `validateProject`; `formatVersion` continua 1.0 (projetos antigos abrem iguais).
+- Lógica pura em `packages/core` (`wire-route.ts`, `board-edit.ts`) com testes.
+
+### Processos simulados e REAL em memória (F6)
+
+- **Behaviors novos na engine** (genéricos, por manifesto): `process` (integrador ou 1ª ordem, integrado em subpassos fixos de 50 ms do tempo virtual, determinístico com `advance` fracionado), `analog-transmitter` (estado number → 0–10 V / 4–20 mA) e `threshold` (estado number → boolean com histerese; limiar fixo ou ajustável). Ver ADR 0010.
+- **Componentes novos** (categoria Processos): `process-tank-pump-24vdc` (bomba e válvula de saída 24 Vcc, consumo ajustável), `process-tank-valve-4-20ma` (válvula de entrada proporcional 4–20 mA) e `process-oven-24vdc` (resistência por SSR 24 Vcc ou 0–10 V, termostato reversível ajustável). Todos com chaves/transmissor e face genérica com barra, limiares e estados.
+- **CLP: memórias REAL `MD0..MD15`** (`memoryReals` no manifesto) em ST e Ladder (MOVE, matemática, LIMIT, SCALE, comparação, operandos e saída do PID), no monitor do Inspector e no Modbus como float32 em holding registers 100–131 (40101–40132), leitura/escrita. `plc-generic-4di4do` 1.3.0. Programas existentes não mudam.
+- Valor inicial do processo (nível, temperatura) pode ser definido por instância (`"states": { "level": 30 }`).
+- **Exemplos** `processo-tanque-pid-nivel` (Ladder, PID de nível com SP/Kp/Ti em MD) e `processo-forno-pid` (ST, PID 0–10 V ou liga/desliga com histerese).
+- Registry passa a verificar sobreposição também das áreas Modbus de contadores, PID e MD.
+
 ### Eletrônica de interface 5 V ↔ 24 V (F7.0, só manifestos)
 
 - **Componentes novos:**

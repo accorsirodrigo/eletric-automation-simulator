@@ -76,6 +76,10 @@ export function validateManifest(input: unknown): string[] {
     (b.digitalOutputs ?? []).forEach((x) => /^Q\d+$/.test(x.address) || issues.push(`${where}: saída "${x.address}" deve ser Q<n>`));
     [...(b.analogInputs ?? []), ...(b.analogOutputs ?? [])].forEach((x) => x.min < x.max || issues.push(`${where}: ${x.address} com faixa inválida`));
   };
+  const checkElectrical = (where: string, b: { inputVoltage?: number; outputMaxCurrentMa?: number; digitalInputs?: unknown[]; digitalOutputs?: unknown[] }) => {
+    if (b.inputVoltage !== undefined && !(b.digitalInputs ?? []).length) issues.push(`${where}: inputVoltage sem entradas digitais`);
+    if (b.outputMaxCurrentMa !== undefined && !(b.digitalOutputs ?? []).length) issues.push(`${where}: outputMaxCurrentMa sem saídas digitais`);
+  };
   const distinct = (where: string, ts: string[]) => {
     if (new Set(ts).size !== ts.length) issues.push(`${where}: bornes repetidos`);
   };
@@ -130,6 +134,7 @@ export function validateManifest(input: unknown): string[] {
       case 'plc-expansion': {
         needEngineState(where, b.poweredState);
         checkIo(where, b);
+        checkElectrical(where, b);
         if ((b.digitalOutputs ?? []).length) {
           if (!b.outputSupply) issues.push(`${where}: outputSupply obrigatório com saídas digitais`);
           else needTerminal(where, b.outputSupply);
@@ -143,12 +148,75 @@ export function validateManifest(input: unknown): string[] {
         if (m.behaviors.some((x) => x.type === 'plc-runtime')) issues.push(`${where}: um componente não pode ser CPU e módulo`);
         break;
       }
+      case 'timer': {
+        b.inputs.forEach((id) => needBoolState(where, id));
+        if (new Set(b.inputs).size !== b.inputs.length) issues.push(`${where}: inputs repetidos`);
+        if (b.inputs.includes(b.output)) issues.push(`${where}: output não pode ser também entrada`);
+        if (b.latch) {
+          if (b.mode !== 'on-delay') issues.push(`${where}: latch só vale para mode on-delay`);
+          const s = states.get(b.output);
+          needBoolState(where, b.output);
+          if (s && s.control?.kind !== 'toggle') issues.push(`${where}: com latch, o estado "${b.output}" precisa de control toggle (rearme)`);
+          if (writtenStates.has(b.output)) issues.push(`${where}: estado "${b.output}" escrito por mais de uma carga`);
+          writtenStates.add(b.output);
+        } else needEngineState(where, b.output);
+        if ((b.presetMs === undefined) === (b.presetState === undefined)) issues.push(`${where}: informe presetMs ou presetState (só um)`);
+        if (b.presetState !== undefined) {
+          const s = states.get(b.presetState);
+          if (!s) issues.push(`${where}: estado "${b.presetState}" não existe`);
+          else if (s.type !== 'number') issues.push(`${where}: estado "${b.presetState}" precisa ser number`);
+        } else if (b.presetUnit !== undefined) issues.push(`${where}: presetUnit só vale com presetState`);
+        if (b.elapsed !== undefined) needNumberEngineState(where, b.elapsed);
+        break;
+      }
       case 'analog-meter':
         b.terminals.forEach((t) => needTerminal(where, t));
         distinct(where, b.terminals);
         needNumberEngineState(where, b.state);
         if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
         break;
+      case 'process': {
+        needNumberEngineState(where, b.state);
+        if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
+        if (b.model === 'first-order' && b.timeConstantS === undefined) issues.push(`${where}: first-order exige timeConstantS`);
+        if (b.model === 'integrator' && (b.timeConstantS !== undefined || b.base !== undefined)) issues.push(`${where}: timeConstantS/base só valem para first-order`);
+        b.inputs.forEach((inp, k) => {
+          if (inp.state === undefined) return;
+          const s = states.get(inp.state);
+          const w = `${where} inputs[${k}]`;
+          if (!s) issues.push(`${w}: estado "${inp.state}" não existe`);
+          else if (inp.state === b.state) issues.push(`${w}: o processo não pode ser entrada de si mesmo`);
+          else if (s.type === 'number') {
+            const lo = inp.min ?? s.control?.min;
+            const hi = inp.max ?? s.control?.max;
+            if (lo === undefined || hi === undefined) issues.push(`${w}: informe min/max do estado "${inp.state}"`);
+            else if (!(lo < hi)) issues.push(`${w}: faixa inválida`);
+          } else if (inp.min !== undefined || inp.max !== undefined) issues.push(`${w}: min/max só valem para estado number`);
+        });
+        break;
+      }
+      case 'analog-transmitter': {
+        b.terminals.forEach((t) => needTerminal(where, t));
+        distinct(where, b.terminals);
+        const s = states.get(b.state);
+        if (!s) issues.push(`${where}: estado "${b.state}" não existe`);
+        else if (s.type !== 'number') issues.push(`${where}: estado "${b.state}" precisa ser number`);
+        if (b.rangeMin === b.rangeMax) issues.push(`${where}: rangeMin e rangeMax iguais`);
+        if (b.outMin === b.outMax) issues.push(`${where}: outMin e outMax iguais`);
+        break;
+      }
+      case 'threshold': {
+        const s = states.get(b.input);
+        if (!s) issues.push(`${where}: estado "${b.input}" não existe`);
+        else if (s.type !== 'number') issues.push(`${where}: estado "${b.input}" precisa ser number`);
+        if (typeof b.at === 'string') {
+          const a = states.get(b.at);
+          if (!a) issues.push(`${where}: estado "${b.at}" não existe`);
+          else if (a.type !== 'number') issues.push(`${where}: estado "${b.at}" precisa ser number`);
+        }
+        needEngineState(where, b.state);
+        break;
+      }
       case 'plc-runtime': {
         needTerminal(where, b.supply.positive);
         needTerminal(where, b.supply.negative);
@@ -157,6 +225,7 @@ export function validateManifest(input: unknown): string[] {
         if (!run) issues.push(`${where}: estado "${b.runState}" não existe`);
         else if (run.type !== 'boolean' || run.control?.kind !== 'toggle') issues.push(`${where}: runState precisa ser boolean toggle`);
         checkIo(where, b);
+        checkElectrical(where, b);
         if (b.expansion && (!Number.isInteger(b.expansion.maxModules) || b.expansion.maxModules < 1)) issues.push(`${where}: expansion.maxModules inválido`);
         if (m.behaviors.filter((x) => x.type === 'plc-runtime').length > 1) issues.push(`${where}: só um plc-runtime por componente`);
         if (b.modbus) {
@@ -167,11 +236,15 @@ export function validateManifest(input: unknown): string[] {
             ['coil', 'memórias M', mb.memory, b.memoryBits],
             ['discrete-input', 'entradas I', mb.inputs, b.digitalInputs.length],
             ['holding-register', 'words MW', mb.words, b.memoryWords ?? 0],
+            ['holding-register', 'memórias REAL MD', mb.reals ?? 0, mb.reals === undefined ? 0 : (b.memoryReals ?? 0) * 2],
             ['input-register', 'analógicas (bruto)', mb.analogRaw, nAi],
             ['input-register', 'analógicas (float)', mb.analogFloat, nAi * 2],
             ['input-register', 'temporizadores (ms)', mb.timerElapsed, b.timers * 2],
             ['input-register', 'saídas analógicas (float)', mb.analogOutFloat ?? 0, mb.analogOutFloat === undefined ? 0 : (b.analogOutputs ?? []).length * 2],
+            ['input-register', 'contadores (CV)', mb.counterValue ?? 0, mb.counterValue === undefined ? 0 : b.counters ?? 0],
+            ['input-register', 'malhas PID (float)', mb.pidFloat ?? 0, mb.pidFloat === undefined ? 0 : (b.pidLoops ?? 0) * 6],
           ];
+          if ((b.memoryReals ?? 0) > 0 && mb.reals === undefined) issues.push(`${where}: modbus.reals obrigatório com memoryReals`);
           if ((b.analogOutputs ?? []).length && mb.analogOutFloat === undefined) issues.push(`${where}: modbus.analogOutFloat obrigatório com saídas analógicas`);
           for (const [i, a] of ranges.entries()) {
             if (a[2] + a[3] > 65536) issues.push(`${where}: modbus ${a[1]} passa de 65535`);

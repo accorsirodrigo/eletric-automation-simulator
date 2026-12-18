@@ -20,4 +20,6 @@ Contator virtual com 3 polos principais, bobina de 24 Vcc e dois contatos auxili
 
 > KM1, KM2 etc. identificam contatores independentes. Os contatos principais e auxiliares deste dispositivo acompanham a mesma bobina.
 
+**Consumo declarado:** ~125 mA na bobina (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Origem: protótipo v0.5, tipo `contact3`. Modelo lógico/didático; em equipamentos reais a identificação dos bornes varia por fabricante._

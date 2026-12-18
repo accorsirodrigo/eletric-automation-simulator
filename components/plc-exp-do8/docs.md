@@ -24,4 +24,6 @@ Módulo de 8 saídas digitais a transistor 24 Vcc tipo fonte (PNP). A alimentaç
 
 - `powered` (boolean, calculado) — Barramento OK
 
+**Regras elétricas:** saídas de até 500 mA cada (`outputMaxCurrentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Modelo lógico/didático; em equipamentos reais a identificação dos bornes e o endereçamento variam por fabricante._

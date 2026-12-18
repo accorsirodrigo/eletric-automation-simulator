@@ -6,19 +6,19 @@
 | F1 | Engine headless + componentes básicos + teste de partida com selo + variante por manifesto | ✅ |
 | F1.5 | Modbus TCP (servidor, adapter, CLI) | ✅ |
 | F2 | `apps/web`: bancada SVG genérica, engine em Web Worker, mobile, ficha ⓘ, placa/trilhos, editor de CLP, localStorage + import/export (v1 e v0.5) | ✅ |
-| F2.1 | Rotas de fio ortogonais, multi-seleção/copiar, IndexedDB, PWA offline, editor Ladder gráfico com monitoração online por contato | ⏳ |
-| F3 | Tempo virtual (scheduler): TON/TOF, relé temporizador, disparo térmico por tempo | ⏳ |
+| F2.1 | Rotas de fio ortogonais ✅, multi-seleção/copiar/colar ✅, IndexedDB ✅ (lista de projetos, migração do localStorage — [ADR 0008](adr/0008-indexeddb-e-service-worker.md)), PWA offline ✅ (service worker, manifest, instalação, aviso de versão nova), editor Ladder gráfico com monitoração online ✅ (F5.5) | ✅ |
+| F3 | Tempo virtual (scheduler): behavior `timer` (TON/TOF/TP), relés temporizadores TON e TOF, relé térmico com disparo por tempo e rearme manual — ver [ADR 0009](adr/0009-temporizadores-declarativos.md). Pendentes: modo cíclico (pisca-pisca), estrela-triângulo num componente só, curva de disparo por classe | ✅ |
 | F4 | Migrar os 23 componentes do protótipo 0.5 + importador v0.5 | ✅ |
 | F5 | CLP genérico: I/O, IR comum, Ladder + Structured Text, TON/TOF, tempo virtual | ✅ |
 | F5.5 | **Blocos Ladder/ST**: TP, CTU/CTD/CTUD, bordas P/N (R_TRIG/F_TRIG), ADD/SUB/MUL/DIV/LIMIT/SCALE, PID; editor Ladder por toque com paleta e monitoração online — ver [PLC.md](PLC.md#blocos) | ✅ |
 | F5.1 | Modbus: mapa do CLP por manifesto, Unit IDs, AI bruto/float, MW, bridge WebSocket, painel na UI | ✅ |
 | F5.2 | **IHM**: módulo de telas de operação em janela separada, falando Modbus com o CLP — ver abaixo | ✅ |
-| F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em SVG e PDF (impressão); DXF, folha do CLP e multi-folhas pendentes — ver abaixo | 🟡 SVG/PDF entregues |
+| F5.3 | **Exportar esquema elétrico**: diagrama do quadro montado (comando e potência) em folhas A3 — SVG, PDF (impressão) e DXF; folha de I/O do CLP; multi-folhas com referências cruzadas — ver abaixo | ✅ |
 | F5.4 | **Módulos de expansão de I/O**: DI8/DI16/DO8/AI4/AQ2 acoplados à CPU, saídas analógicas AQ e indicador analógico — ver abaixo | ✅ |
-| F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD), processos simulados (tanque, forno) | ⏳ |
-| F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ⏳ — ver abaixo | 🟡 manifestos entregues |
+| F6 | Analógico: 0–10 V e 4–20 mA com validade NAMUR ✅ · escalonamento (SCALE) e saídas analógicas ✅ · contadores ✅ · REAL em memória (MD) ✅ · processos simulados (tanque, forno) por behaviors `process`/`analog-transmitter`/`threshold` ✅ — ver [ADR 0010](adr/0010-processos-simulados.md) | ✅ |
+| F7.0 | **Eletrônica de interface**: fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24→5 / 5→24, ULN2003 (manifestos) ✅ · regras novas na engine: `inputVoltage` (sobretensão em entrada), `load.polarized`, orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`) ✅ — ver abaixo | ✅ (falta só o item 4, que vai com a F7.1) |
 | F7.1 | Arduino Uno: emulação AVR (avr8js, MIT) com firmware .hex trazido pelo usuário, GPIO push-pull/pull-up, ADC, PWM como duty, monitor serial — depende de F7.0 e de ADR | ⏳ |
-| F8 | C#, FBD/SFC, IHM, processos, PWA/Tauri | ⏳ |
+| F8 | C#, FBD/SFC, IHM, processos, Tauri (PWA entregue na F2.1) | ⏳ |
 
 ## Entregue: módulo IHM (F5.2) — uso em [HMI.md](HMI.md)
 
@@ -31,7 +31,20 @@ Desenho inicial:
 - **Editor visual** das telas na própria interface e polling configurável por tag (Unit ID, tabela, endereço, tipo, ordem de words).
 - **Salvo no projeto** (`project.hmi`), exportável junto do projeto.
 
-## Na fila: exportar esquema elétrico (F5.3)
+## Entregue: exportar esquema elétrico (F5.3)
+
+Decisões:
+- **Folhas A3 paisagem em mm** (420×297), com moldura, faixa de 14 colunas numeradas e carimbo (projeto, título da folha, data, autor, revisão, folha n/N). Ordem: circuitos (potência → comando → auxiliar), folhas de I/O dos CLPs, listas.
+- **Paginação por colunas**: cada circuito começa numa folha nova e é quebrado a cada 14 trilhas, sem partir um elemento de várias colunas (motor). A altura das linhas se ajusta ao número de níveis do circuito.
+- **Referências cruzadas `folha.coluna`** no formato `/2.3`: a bobina lista os contatos que ela comanda (casados por `load.state` ↔ `contact.controlledBy`, então drivers com vários canais funcionam), o contato aponta a bobina, e uma rede que atravessa a quebra termina na borda com `→ 3.1` / `2.14 ←`. Pontos de I/O apontam para a folha do CLP.
+- **Folha do CLP** (uma por CPU, continua em outra folha acima de 26 pontos por lado): rack com CPU e módulos por slot e faixas de endereço; régua de entradas e de saídas com borne (símbolo IEC), endereço global, módulo:borne, bornes ligados na mesma rede, descrição (rótulo ou nome do componente), faixa do sinal analógico e referência ao circuito. Pontos livres aparecem como "reserva".
+- **Um desenho, vários formatos**: o layout gera primitivas (linha, retângulo, círculo, texto) por camada; SVG e DXF só traduzem. Camadas: MOLDURA, BARRAMENTOS, FIOS, SIMBOLOS, TEXTOS, REFERENCIAS, TABELAS.
+- **DXF AutoCAD 2000 (AC1015)**, ASCII, sem biblioteca: R12 seria o mais antigo, mas não declara unidade (`$INSUNITS = 4`, mm, só existe a partir do R2000) nem espessura por entidade. Folhas lado a lado no espaço do modelo, 30 mm entre elas (sem layouts de papel por folha). Texto em Windows-1252 (`$DWGCODEPAGE = ANSI_1252`), setas como `->`. Validado com `ezdxf` (auditoria sem erros) nos exemplos.
+- Elementos com um polo solto (canal livre de driver, contato reserva) não entram no circuito; barramentos diferentes no mesmo nível (24 V e 5 V) ganham linhas próprias.
+
+Ficaram para depois: símbolos declarados no manifesto (hoje há a dica `schematic` + símbolos por behavior), layouts de papel no DXF, lista de bornes por régua física, folha com o programa do CLP e o mapa Modbus, numeração de fios no desenho.
+
+### Desenho original
 
 Pedido: a partir do quadro montado na bancada, gerar o **esquema elétrico** para documentação.
 
@@ -72,14 +85,17 @@ Decisões da avaliação (2026-12):
 - **A simulação continua lógica.** A corrente não é calculada; os limites entram como **orçamento declarativo** (consumo por carga × capacidade por saída/fonte) e geram a falha `overload`.
 - **Local-first.** O usuário traz o `.hex` (Arduino IDE → "Exportar binário compilado"). Compilar via `arduino-cli` pelo bridge local seria só um extra opcional.
 
-Pendente na F7.0 (regras na engine, ~1–1,5 semana):
-1. `inputVoltage` em entradas (`plc-runtime` e futuras): hoje uma entrada lê 1 com o + de qualquer fonte CC, então 24 V num pino de 5 V não gera falha.
-2. `load.polarized`: LED e opto com polaridade (hoje inverter A/K também acende).
-3. Orçamento de corrente: `currentMa` nas cargas e `maxCurrentMa` em saídas e fontes, gerando a falha `overload`.
-4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador.
+**Entregue (F7.0, regras na engine)** — detalhes em [COMPONENT-SDK.md](COMPONENT-SDK.md#regras-elétricas-f70) e [ADR 0007](adr/0007-orcamento-de-corrente-declarativo.md):
+1. ✅ `inputVoltage` em entradas (`plc-runtime` e `plc-expansion`): + de fonte acima da nominal → falha `input-overvoltage` e a entrada lê 0. CLP genérico e módulos DI declaram 24 V.
+2. ✅ `load.polarized`: LED e opto com polaridade; invertido não liga e gera `reverse-polarity` (optoacopladores).
+3. ✅ Orçamento de corrente: `currentMa` nas cargas, `maxCurrentMa` nas fontes e `outputMaxCurrentMa` nas saídas digitais de CLP/módulos → falha `overload` (só aviso), com exemplo `orcamento-corrente`.
+
+Ainda pendente:
+4. Módulo relé ativo em nível baixo e pull-up, que só fazem sentido junto com o GPIO do microcontrolador (vai com a F7.1).
+5. Evoluções do orçamento, se fizerem falta: limite em contatos (`contact`, ex.: canal do ULN2003 ~500 mA, contato de relé), consumo próprio do CLP/módulos e corrente das entradas, subtensão em entrada (24 V lendo 5 V como 0).
 
 Pré-requisitos da F7.1 (Arduino):
-1. F7.0 completa.
+1. F7.0 completa (regras entregues; falta o item 4, que nasce junto com o GPIO).
 2. ADR "Firmware como dado em emulador isolado": relação com o princípio 2 do AGENTS.md, limite de 32 KB, orçamento de ciclos por `advance`, validação do Intel HEX.
 3. Spike de desempenho do avr8js no Web Worker num celular de entrada (Blink e PWM), com meta de pelo menos 0,5× o tempo real.
 4. Regras determinísticas: entradas amostradas em quantum fixo (ex.: 0,1 ms), pino flutuante lê 0 com aviso, PWM tratado como valor médio.

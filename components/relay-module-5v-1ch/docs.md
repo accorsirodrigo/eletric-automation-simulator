@@ -19,4 +19,6 @@ Módulo relé de 1 canal com bobina de 5 V acionada pela entrada IN (ativo em n�
 
 > Simplificações: só o modelo **ativo em nível alto** (IN em +5 V aciona); módulos ativos em nível baixo exigiriam modelar o pino em 0 V puxando corrente. O borne VCC é apenas físico. A falha de tensão aparece se IN receber 24 V.
 
-_Modelo lógico/didático: a simulação não calcula corrente. Os limites reais (ex.: ~20 mA por pino de microcontrolador) não são verificados; a tensão de acionamento sim (`ratedVoltage`). Em módulos reais a identificação dos bornes varia por fabricante._
+**Consumo declarado:** ~70 mA com o relé ligado (`currentMa`), contado na fonte/saída que leva o + ao IN (no real a bobina puxa do VCC e o IN só alguns mA). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
+_Modelo lógico/didático: a simulação não calcula corrente. Tensão de acionamento (`ratedVoltage`) e consumo/capacidade declarados (`currentMa`/`maxCurrentMa`, falha `overload`) são verificados como regras; o valor real depende do fabricante. Em módulos reais a identificação dos bornes varia por fabricante._

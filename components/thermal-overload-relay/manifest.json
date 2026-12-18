@@ -3,10 +3,10 @@
   "schemaVersion": 1,
   "id": "thermal-overload-relay",
   "name": "Relé térmico de sobrecarga",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "Proteção",
   "prefix": "FR",
-  "description": "Relé térmico virtual. Simula a abertura dos polos e a alteração dos contatos auxiliares por disparo manual.",
+  "description": "Relé térmico virtual. Desarma sozinho depois do tempo de disparo com a sobrecarga simulada ligada, ou na hora pelo TRIP manual; rearme manual desligando o TRIP.",
   "terminals": [
     {
       "id": "1",
@@ -104,10 +104,38 @@
       "id": "tripped",
       "type": "boolean",
       "default": false,
-      "label": "TRIP",
+      "label": "TRIP / rearme",
       "control": {
         "kind": "toggle"
       }
+    },
+    {
+      "id": "overload",
+      "type": "boolean",
+      "default": false,
+      "label": "Sobrecarga simulada",
+      "control": {
+        "kind": "toggle"
+      }
+    },
+    {
+      "id": "tripDelay",
+      "type": "number",
+      "default": 10,
+      "label": "Tempo de disparo",
+      "control": {
+        "kind": "slider",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "overloadElapsed",
+      "type": "number",
+      "default": 0,
+      "label": "Tempo em sobrecarga (ms)"
     }
   ],
   "behaviors": [
@@ -155,6 +183,18 @@
       ],
       "normallyClosed": false,
       "controlledBy": "tripped"
+    },
+    {
+      "type": "timer",
+      "mode": "on-delay",
+      "inputs": [
+        "overload"
+      ],
+      "output": "tripped",
+      "presetState": "tripDelay",
+      "presetUnit": "s",
+      "elapsed": "overloadElapsed",
+      "latch": true
     }
   ],
   "appearance": {

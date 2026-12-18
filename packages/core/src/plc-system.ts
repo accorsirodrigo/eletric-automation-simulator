@@ -21,9 +21,13 @@ interface Located {
   /** Endereço local no manifesto do módulo (igual ao global, para pontos da CPU). */
   local: string;
 }
-export type PlcInputPoint = PlcDigitalIo & Located;
-/** Saída digital: `supply` é o borne (no mesmo componente) que a saída conecta quando ligada. */
-export type PlcOutputPoint = PlcDigitalIo & Located & { supply: string };
+/** Entrada digital: `inputVoltage` é a tensão nominal do componente dono (CPU ou módulo), se declarada. */
+export type PlcInputPoint = PlcDigitalIo & Located & { inputVoltage?: number };
+/**
+ * Saída digital: `supply` é o borne (no mesmo componente) que a saída conecta quando ligada;
+ * `maxCurrentMa` é o limite declarado do componente dono, se houver.
+ */
+export type PlcOutputPoint = PlcDigitalIo & Located & { supply: string; maxCurrentMa?: number };
 export type PlcAnalogInputPoint = PlcAnalogInput & Located;
 /** Saída analógica: `common` é o borne de referência (0 V) do sinal. */
 export type PlcAnalogOutputPoint = PlcAnalogOutput & Located & { common: string };
@@ -110,8 +114,10 @@ export function resolvePlcSystems(project: Project, registry: PlcRegistryLike): 
   for (const c of project.components) {
     const cpuB = plcRuntimeOf(registry, c.type);
     if (!cpuB) continue;
-    const di: PlcInputPoint[] = cpuB.digitalInputs.map((x) => ({ ...x, component: c.id, local: x.address }));
-    const dq: PlcOutputPoint[] = cpuB.digitalOutputs.map((x) => ({ ...x, component: c.id, local: x.address, supply: cpuB.supply.positive }));
+    const inV = (v?: number) => (v === undefined ? {} : { inputVoltage: v });
+    const maxI = (v?: number) => (v === undefined ? {} : { maxCurrentMa: v });
+    const di: PlcInputPoint[] = cpuB.digitalInputs.map((x) => ({ ...x, component: c.id, local: x.address, ...inV(cpuB.inputVoltage) }));
+    const dq: PlcOutputPoint[] = cpuB.digitalOutputs.map((x) => ({ ...x, component: c.id, local: x.address, supply: cpuB.supply.positive, ...maxI(cpuB.outputMaxCurrentMa) }));
     const ai: PlcAnalogInputPoint[] = (cpuB.analogInputs ?? []).map((x) => ({ ...x, component: c.id, local: x.address }));
     const aq: PlcAnalogOutputPoint[] = (cpuB.analogOutputs ?? []).map((x) => ({ ...x, component: c.id, local: x.address, common: cpuB.supply.negative }));
     const modules: PlcModuleInfo[] = [];
@@ -131,9 +137,11 @@ export function resolvePlcSystems(project: Project, registry: PlcRegistryLike): 
         addresses.push({ local, address });
         return address;
       };
-      for (const x of m.b.digitalInputs ?? []) di.push({ ...x, component: m.id, local: x.address, address: take('I', di.map((p) => p.address), x.address) });
+      for (const x of m.b.digitalInputs ?? []) {
+        di.push({ ...x, component: m.id, local: x.address, ...inV(m.b.inputVoltage), address: take('I', di.map((p) => p.address), x.address) });
+      }
       for (const x of m.b.digitalOutputs ?? []) {
-        dq.push({ ...x, component: m.id, local: x.address, supply: m.b.outputSupply!, address: take('Q', dq.map((p) => p.address), x.address) });
+        dq.push({ ...x, component: m.id, local: x.address, supply: m.b.outputSupply!, ...maxI(m.b.outputMaxCurrentMa), address: take('Q', dq.map((p) => p.address), x.address) });
       }
       for (const x of m.b.analogInputs ?? []) ai.push({ ...x, component: m.id, local: x.address, address: take('AI', ai.map((p) => p.address), x.address) });
       for (const x of m.b.analogOutputs ?? []) {

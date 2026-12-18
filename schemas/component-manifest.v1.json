@@ -212,6 +212,10 @@
                   "dc",
                   "ac"
                 ]
+              },
+              "maxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
               }
             }
           },
@@ -271,6 +275,13 @@
                 "type": "string"
               },
               "ratedVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "polarized": {
+                "type": "boolean"
+              },
+              "currentMa": {
                 "type": "number",
                 "exclusiveMinimum": 0
               }
@@ -549,12 +560,25 @@
                   }
                 }
               },
+              "inputVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "outputMaxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
               "memoryBits": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1024
               },
               "memoryWords": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1024
+              },
+              "memoryReals": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1024
@@ -627,6 +651,11 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 65535
+                  },
+                  "reals": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
                   }
                 }
               },
@@ -681,6 +710,14 @@
               },
               "analogCommon": {
                 "type": "string"
+              },
+              "inputVoltage": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "outputMaxCurrentMa": {
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "digitalInputs": {
                 "type": "array",
@@ -844,6 +881,220 @@
               },
               "unit": {
                 "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "mode",
+              "inputs",
+              "output"
+            ],
+            "properties": {
+              "type": {
+                "const": "timer"
+              },
+              "mode": {
+                "enum": [
+                  "on-delay",
+                  "off-delay",
+                  "pulse"
+                ]
+              },
+              "inputs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "output": {
+                "type": "string"
+              },
+              "presetMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "presetState": {
+                "type": "string"
+              },
+              "presetUnit": {
+                "enum": [
+                  "ms",
+                  "s",
+                  "min"
+                ]
+              },
+              "elapsed": {
+                "type": "string"
+              },
+              "latch": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "model",
+              "state",
+              "min",
+              "max",
+              "unit",
+              "inputs"
+            ],
+            "properties": {
+              "type": {
+                "const": "process"
+              },
+              "model": {
+                "enum": [
+                  "integrator",
+                  "first-order"
+                ]
+              },
+              "state": {
+                "type": "string"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "timeConstantS": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "base": {
+                "type": "number"
+              },
+              "inputs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "gain"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "gain": {
+                      "type": "number"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "signal",
+              "terminals",
+              "state",
+              "rangeMin",
+              "rangeMax",
+              "outMin",
+              "outMax"
+            ],
+            "properties": {
+              "type": {
+                "const": "analog-transmitter"
+              },
+              "signal": {
+                "enum": [
+                  "voltage",
+                  "current"
+                ]
+              },
+              "terminals": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "state": {
+                "type": "string"
+              },
+              "rangeMin": {
+                "type": "number"
+              },
+              "rangeMax": {
+                "type": "number"
+              },
+              "outMin": {
+                "type": "number"
+              },
+              "outMax": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "input",
+              "state",
+              "mode",
+              "at"
+            ],
+            "properties": {
+              "type": {
+                "const": "threshold"
+              },
+              "input": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "above",
+                  "below"
+                ]
+              },
+              "at": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "hysteresis": {
+                "type": "number",
+                "minimum": 0
               }
             }
           },

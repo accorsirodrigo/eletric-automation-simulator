@@ -11,4 +11,6 @@ Fonte de 5 Vcc para lógica e módulos de interface (ex.: USB, regulador 7805).
 
 > 5 V e 24 V são potenciais diferentes: ligar o +5 V no +24 V é curto-circuito. Unir os 0 V (GND com M) é permitido e é o que se faz quando os circuitos compartilham referência. Para isolar de verdade, use um optoacoplador.
 
-_Modelo lógico/didático: a simulação não calcula corrente. Os limites reais (ex.: ~20 mA por pino de microcontrolador) não são verificados; a tensão de acionamento sim (`ratedVoltage`). Em módulos reais a identificação dos bornes varia por fabricante._
+**Capacidade declarada:** 500 mA (`maxCurrentMa`, típico de USB). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
+_Modelo lógico/didático: a simulação não calcula corrente. Tensão de acionamento (`ratedVoltage`) e consumo/capacidade declarados (`currentMa`/`maxCurrentMa`, falha `overload`) são verificados como regras; o valor real depende do fabricante. Em módulos reais a identificação dos bornes varia por fabricante._

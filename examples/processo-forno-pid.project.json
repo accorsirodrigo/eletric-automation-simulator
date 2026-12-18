@@ -1,0 +1,245 @@
+{
+  "formatVersion": 1,
+  "name": "Processo · forno com PID ou liga/desliga (ST, MD REAL)",
+  "components": [
+    {
+      "id": "PS1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 35,
+        "y": 70
+      }
+    },
+    {
+      "id": "S1",
+      "type": "toggle-switch-no",
+      "label": "Liga forno",
+      "position": {
+        "x": 200,
+        "y": 70
+      }
+    },
+    {
+      "id": "S2",
+      "type": "toggle-switch-no",
+      "label": "Liga/desliga (SSR)",
+      "position": {
+        "x": 320,
+        "y": 70
+      }
+    },
+    {
+      "id": "FO1",
+      "type": "process-oven-24vdc",
+      "label": "Forno",
+      "position": {
+        "x": 720,
+        "y": 40
+      },
+      "states": {
+        "setpoint": 250
+      }
+    },
+    {
+      "id": "PLC1",
+      "type": "plc-generic-4di4do",
+      "position": {
+        "x": 240,
+        "y": 280
+      },
+      "program": {
+        "language": "st",
+        "source": "(* Forno: PID (S2 desligada) ou liga/desliga com histerese (S2 ligada). S1 liga o forno. *)\nVAR PID0 : PID; END_VAR\n\n// 1ª varredura: setpoint e ganhos em REAL (MD), ajustáveis via Modbus (40101...)\nIF NOT M0 THEN\n  MD0 := 180.0;   // setpoint em °C\n  MD2 := 0.3;     // Kp em V/°C\n  MD3 := 20.0;    // Ti em s\n  M0 := TRUE;\nEND_IF;\n\nMD1 := SCALE(AI1, 4, 20, 0, 300);   // temperatura do TT (4–20 mA → 0–300 °C)\n\nM1 := I0 AND NOT I1;                // modo PID\nPID0(EN := M1, SP := MD0, PV := MD1, KP := MD2, TI := MD3, TD := 0, CYCLE := T#200ms,\n     OUT_MIN := 0, OUT_MAX := 10, OUT => AQ0);\nIF NOT M1 THEN AQ0 := 0; END_IF;\n\n// modo liga/desliga: SSR em Q0 com histerese de 5 °C\nIF I0 AND I1 THEN\n  IF MD1 < MD0 - 5.0 THEN Q0 := TRUE; ELSIF MD1 >= MD0 THEN Q0 := FALSE; END_IF;\nELSE\n  Q0 := FALSE;\nEND_IF;\n\nQ1 := I0 AND MD1 >= MD0 - 3.0 AND MD1 <= MD0 + 3.0;   // H1: na temperatura\n"
+      }
+    },
+    {
+      "id": "SM1",
+      "type": "plc-exp-aq2-v",
+      "position": {
+        "x": 548,
+        "y": 280
+      },
+      "expansionOf": "PLC1",
+      "slot": 1
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "label": "Na temperatura",
+      "position": {
+        "x": 240,
+        "y": 560
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "L+"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I0"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "S2",
+        "terminal": "13"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "S2",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "I1"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q0"
+      },
+      "to": {
+        "component": "FO1",
+        "terminal": "11"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "FO1",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "FO1",
+        "terminal": "R"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "FO1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "FO1",
+        "terminal": "TT"
+      },
+      "to": {
+        "component": "PLC1",
+        "terminal": "AI1"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "SM1",
+        "terminal": "AQ0"
+      },
+      "to": {
+        "component": "FO1",
+        "terminal": "Y"
+      },
+      "color": "#a78bfa"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "SM1",
+        "terminal": "M"
+      },
+      "to": {
+        "component": "FO1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "PLC1",
+        "terminal": "Q1"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      },
+      "color": "#f59e0b"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    }
+  ]
+}

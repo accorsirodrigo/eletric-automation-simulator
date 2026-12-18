@@ -10,6 +10,7 @@
  *   MW0 := (AI1 - 4.0) * 1000 / 16;    (* word INT16: arredonda e satura em -32768..32767 *)
  *   IF AI0 * 100 > MW1 THEN ...        (* MW1 pode ser um setpoint escrito via Modbus *)
  *   AQ0 := MW2 / 100.0;                (* saída analógica em unidade de engenharia (V, mA) *)
+ *   MD0 := SCALE(AI1, 4, 20, 0, 100);  (* REAL (float32): casas decimais sem escalar por MW *)
  *
  * Blocos com estado (declarados em VAR; temporizador sem VAR = TON, contador sem VAR = CTU):
  *   VAR T1 : TP; C0 : CTU; C1 : CTUD; Borda : R_TRIG; PID0 : PID; END_VAR
@@ -243,7 +244,11 @@ class Parser {
       if (value.type !== 'num') this.semantic(`"${t.v}" é word (INT); expressão booleana não pode ser atribuída`, t.line);
       return { k: 'assignNum', addr: t.v, e: this.asNum(value, t.line) };
     }
-    if (!this.check.isWritable(t.v)) this.semantic(`"${t.v}" não pode ser escrito (use Q, M, MW ou AQ)`, t.line);
+    if (this.check.isReal(t.v)) {
+      if (value.type !== 'num') this.semantic(`"${t.v}" é REAL; expressão booleana não pode ser atribuída`, t.line);
+      return { k: 'assignReal', addr: t.v, e: this.asNum(value, t.line) };
+    }
+    if (!this.check.isWritable(t.v)) this.semantic(`"${t.v}" não pode ser escrito (use Q, M, MW, MD ou AQ)`, t.line);
     if (value.type !== 'bool') this.semantic(`"${t.v}" é bit; expressão numérica não pode ser atribuída`, t.line);
     return { k: 'assign', addr: t.v, e: this.asBool(value, t.line) };
   }
@@ -345,11 +350,11 @@ class Parser {
       return x ? this.asBool(x.v, x.line) : { k: 'lit', v: false };
     };
     const outArg = a.get('OUT');
-    let out: { k: 'word' | 'aq'; addr: string } = { k: 'word', addr: '?' };
-    if (!outArg?.out) this.semantic(`${id}: informe a saída com OUT => AQx ou MWx`, name.line);
+    let out: { k: 'word' | 'real' | 'aq'; addr: string } = { k: 'word', addr: '?' };
+    if (!outArg?.out) this.semantic(`${id}: informe a saída com OUT => AQx, MDx ou MWx`, name.line);
     else {
       const t = this.check.numTarget(outArg.out.v);
-      if (!t) this.semantic(`${id}: OUT deve ser AQx ou MWx, recebeu "${outArg.out.v}"`, outArg.line);
+      if (!t) this.semantic(`${id}: OUT deve ser AQx, MDx ou MWx, recebeu "${outArg.out.v}"`, outArg.line);
       else out = t;
     }
     const inv = a.get('INVERT');
@@ -550,6 +555,7 @@ class Parser {
       if (this.accept('.')) return this.member(t, this.next());
       if (this.check.isAnalog(t.v)) return { type: 'num', e: { k: 'ana', addr: t.v } };
       if (this.check.isWord(t.v)) return { type: 'num', e: { k: 'word', addr: t.v } };
+      if (this.check.isReal(t.v)) return { type: 'num', e: { k: 'real', addr: t.v } };
       if (this.check.isAnalogOut(t.v)) return { type: 'num', e: { k: 'aq', addr: t.v } };
       if (!this.check.isBit(t.v)) this.semantic(`"${t.v}" não existe neste CLP (${this.check.describe()})`, t.line);
       return { type: 'bool', e: { k: 'bit', addr: t.v } };

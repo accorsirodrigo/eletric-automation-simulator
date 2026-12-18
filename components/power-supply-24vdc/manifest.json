@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "power-supply-24vdc",
   "name": "Fonte 24 Vcc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Alimentação",
   "prefix": "G",
   "description": "Fonte virtual de alimentação do circuito de comando em corrente contínua.",
@@ -30,6 +30,7 @@
   "behaviors": [
     {
       "type": "power-source",
+      "maxCurrentMa": 5000,
       "positive": "L+",
       "negative": "M",
       "voltage": 24,

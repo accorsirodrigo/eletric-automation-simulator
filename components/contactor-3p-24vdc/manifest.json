@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "contactor-3p-24vdc",
   "name": "Contator tripolar 24 Vcc (1NA+1NF)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Contatores e relés",
   "prefix": "KM",
   "description": "Contator virtual com 3 polos principais, bobina de 24 Vcc e dois contatos auxiliares.",
@@ -128,6 +128,7 @@
   "behaviors": [
     {
       "type": "load",
+      "currentMa": 125,
       "terminals": [
         "A1",
         "A2"

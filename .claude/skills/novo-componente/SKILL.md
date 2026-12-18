@@ -1,6 +1,6 @@
 ---
 name: novo-componente
-description: Cria um componente físico novo do QuadroLab (sinaleiro, botão, chave, contator, relé, disjuntor, borne, sensor de contato, fonte, carga) como manifest.json + docs.md em components/, entrevistando o usuário sobre descrição, aplicação, alimentação, bornes e acionamento. Use quando pedirem para criar, adicionar ou modelar um componente/peça/dispositivo novo para a bancada. Não cria CLP, relé programável, Arduino, temporizador nem nada que exija código novo na engine.
+description: Cria um componente físico novo do QuadroLab (sinaleiro, botão, chave, contator, relé, relé temporizador TON/TOF, disjuntor, relé térmico, borne, sensor de contato, fonte, carga) como manifest.json + docs.md em components/, entrevistando o usuário sobre descrição, aplicação, alimentação, bornes e acionamento. Use quando pedirem para criar, adicionar ou modelar um componente/peça/dispositivo novo para a bancada. Não cria CLP, relé programável, Arduino nem nada que exija código novo na engine.
 ---
 
 # Criar um componente físico novo (só manifesto)
@@ -16,15 +16,17 @@ Antes de começar, leia `AGENTS.md` e `docs/COMPONENT-SDK.md`. As receitas pront
 - **Comando:** botões NA/NF, cogumelo de emergência, chaves liga/desliga, seletoras de N posições, fins de curso, pedais. Usam estado `momentary`/`toggle`/`selector` + `contact`.
 - **Contatores e relés:** relés e contatores com qualquer combinação de contatos NA/NF. Usam `load` na bobina e `contact` controlado pelo estado da bobina.
 - **Proteção com acionamento manual:** disjuntores, seccionadoras, relé térmico com TRIP manual. Usam `toggle` + `contact`.
+- **Tempo:** relé temporizador com retardo na energização (TON) ou na desenergização (TOF), temporizador de pulso, relé térmico que desarma sozinho depois de um tempo de sobrecarga (rearme manual). Usam `timer` (ver a receita e `docs/COMPONENT-SDK.md`).
 - **Distribuição:** bornes, barramentos, pontes. Usam `bridge`.
 - **Fontes:** CC de qualquer tensão, ou CA monofásica com L/N. Usam `power-source`, com `kind` `dc` ou `ac`. Fonte trifásica usa `three-phase-source`.
 - **Motores trifásicos:** usam `three-phase-load`, com sentido de giro.
 - **Sensores digitais simples** (indutivo/capacitivo/fotoelétrico PNP, boia, pressostato, termostato on/off): o "detectando" vira um estado `toggle`/`momentary` que fecha um `contact` entre o + e a saída.
 - **Transmissores e indicadores analógicos** 0–10 V / 4–20 mA: usam `analog-source` (slider) e `analog-meter`.
+- **Processos simulados** (tanque, forno, vaso de pressão): `process` (integrador ou 1ª ordem) com entradas vindas de `load`/`analog-meter`/slider do próprio componente, `analog-transmitter` para o sinal e `threshold` + `contact` para chaves de nível/termostato. Veja os `components/process-*` e a seção "Processos simulados" do SDK.
 
 **Não dá. Recuse com educação e explique o motivo:**
 - **CLP, relé programável (LOGO!, Zelio…), Arduino, ESP32, módulos de CLP:** exigem programa e runtime. O CLP genérico já existe e é especial; esta skill não usa `plc-runtime` nem `plc-expansion`.
-- **Qualquer coisa com tempo:** relé temporizador (retardo na energização ou desenergização, cíclico, estrela-triângulo), térmico que desarma sozinho por sobrecarga, pisca-pisca. Não existe behavior de tempo fora do CLP. Sugira fazer a temporização no CLP do quadro, ou registrar o pedido no `docs/ROADMAP.md`.
+- **Tempo que o `timer` não cobre:** temporizador cíclico (pisca-pisca), estrela-triângulo num componente só, multifunção com seleção de modo, curva de disparo por corrente. Sugira um TON/TOF simples, a temporização no CLP do quadro, ou registrar o pedido no `docs/ROADMAP.md`.
 - **Lógica, medição ou proteção automática:** contadores, inversores, soft-starters, relé de falta de fase, monitor de tensão, multimedidor de energia, DPS/DR que atuam sozinhos.
 - **Cargas entre duas fases da fonte trifásica** (bobina 380 Vac entre L1 e L2): `load` só fecha com + e − de uma mesma fonte. Ofereça a alternativa: uma **fonte monofásica** (`power-source` `kind: "ac"`, bornes L/N) e a carga em 220 Vac.
 - **Grandezas elétricas** (corrente, potência, impedância): a simulação é lógica.
@@ -72,6 +74,7 @@ Use a ferramenta de perguntas (AskUserQuestion) quando houver, ou pergunte no ch
    - `position` de cada borne com `x`/`y` entre 0 e 1. A convenção é entrada em cima (`y: 0.08`) e saída embaixo (`y: 0.92`), com `x` distribuído por `(i+1)/(n+1)` na fileira e os dois bornes de um mesmo contato na mesma coluna (como 13 em cima e 14 embaixo).
    - Estados com `label` curto. Estado calculado pela engine (escrito por `load`/`three-phase-load`) **não** tem `control`.
    - `ratedVoltage` em toda `load`, igual à tensão da fonte esperada.
+   - `currentMa` em toda `load` com o consumo aproximado (ex.: sinaleiro 24 V ~20 mA) e `maxCurrentMa` em fontes; `polarized: true` em LED/opto. Ver "Regras elétricas" em `docs/COMPONENT-SDK.md`.
    - `appearance`, com `indicatorState`/`indicatorColor` quando houver LED, e `schematic` (`load: lamp|coil|generic`, `actuator: push|estop|switch|selector|breaker|thermal`) para o símbolo certo no esquema elétrico.
 3. **`components/<id>/docs.md`:** a ficha ⓘ, no formato dos existentes:
    - título e descrição;

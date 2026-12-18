@@ -3,7 +3,7 @@
 Prototipagem e simulação de quadros elétricos e automação, **local-first**.
 Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" ou "contator", só comportamentos primitivos.
 
-> Produto didático/virtual. Simulação **lógica** (não calcula corrente/impedância). Não é ECAD certificado nem sistema de segurança.
+> Produto didático/virtual. Simulação **lógica** (não calcula corrente/impedância). Limites de corrente entram só como **orçamento declarado** nos manifestos (consumo × capacidade), não como cálculo elétrico. Não é ECAD certificado nem sistema de segurança.
 
 **Versão publicada:** https://accorsirodrigo.github.io/eletric-automation-simulator/ (atualizada a cada merge na `main`).
 
@@ -11,13 +11,17 @@ Cada componente é um **manifesto JSON**: a UI e a engine não conhecem "relé" 
 
 | Área | Recursos |
 |---|---|
-| Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
+| Bancada | Placa com trilhos, fios, simulação ao vivo (selo, curto, oscilação, tensão errada, sobretensão em entrada, polaridade invertida, sobrecarga declarada), trifásico com sentido de giro, ficha ⓘ de cada componente, menu de componentes com busca e seções recolhíveis, funciona no celular |
+| Edição da bancada | Fios curvos ou **ortogonais** (botão ∿/⌐ na placa ou por fio no painel), rota automática que contorna os componentes e trechos ajustáveis arrastando as alças. **Multi-seleção** (Shift+arrastar no fundo, Ctrl/Shift+clique, ou o modo ⬚ no celular), mover e excluir em grupo, **copiar/colar/duplicar** (Ctrl+C / Ctrl+V / Ctrl+D ou botões no painel) com tags renumeradas e fios internos; desfazer/refazer em tudo |
 | Componentes | 23 tipos do protótipo 0.5 + módulos de expansão do CLP e indicadores analógicos. Cada um é um manifesto JSON |
-| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| CLP | Ladder (editor gráfico por toque, com monitoração online) e Structured Text. Editor com zoom, tela cheia e opção de abrir numa janela própria. TON/TOF/TP, contadores CTU/CTD/CTUD, bordas P/N, ADD/SUB/MUL/DIV/LIMIT/SCALE, PID, memórias REAL (MD, float32), analógicas 0–10 V / 4–20 mA, saídas AQ e módulos de expansão (DI8, DI16, DO8, AI4, AQ2). Ver [docs/PLC.md](docs/PLC.md) |
+| Processos simulados | Tanque (bomba/válvula on-off ou válvula proporcional 4–20 mA, chaves de nível, transmissor 4–20 mA, transbordo/vazio) e forno (resistência por SSR ou 0–10 V, termostato, transmissor 0–300 °C), integrados no tempo virtual para fechar malhas PID na bancada (exemplos `processo-tanque-pid-nivel` e `processo-forno-pid`). Ver [docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md#processos-simulados) |
 | Modbus TCP | Mapa padrão do CLP por manifesto, Unit ID por equipamento, bridge para a interface web, modo headless. Ver [docs/MODBUS.md](docs/MODBUS.md) |
 | IHM | Telas de operação em janela separada, falando Modbus com o CLP, com editor visual e gerador a partir do mapa. Ver [docs/HMI.md](docs/HMI.md) |
-| Esquema elétrico | Exporta o quadro montado em SVG ou imprime em PDF (botões **Esquema** e **PDF**). Circuitos de comando e potência, lista de materiais e de fios |
-| Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Arduino está no roadmap (F7.1) |
+| Esquema elétrico | Exporta o quadro montado em folhas A3 (botões **Esquema** = SVG por folha, **PDF** = impressão de todas as folhas, **DXF** = AutoCAD 2000 em mm). Circuitos de potência e comando com quebra automática de folhas, referências cruzadas `folha.coluna` (bobina ↔ contatos, redes que continuam em outra folha), folha de I/O de cada CLP (CPU + módulos, endereço global e o que está ligado em cada borne), lista de materiais e de fios, carimbo com projeto, data e folha n/N |
+| Temporização | Relés temporizadores 24 Vcc com retardo na energização (TON) e na desenergização (TOF), com ajuste de tempo e contagem na face; relé térmico que desarma sozinho após o tempo de sobrecarga, com rearme manual (exemplo `partida-temporizada-termico`). Tudo em tempo virtual, que segue a velocidade da simulação |
+| Eletrônica de interface | Fonte 5 V, módulo relé 5 V, relé de interface 24 V, optoacopladores 24↔5 V e driver ULN2003: ponte entre lógica de 5 V e o comando de 24 V (exemplo `eletronica-interface-5v-24v`). Regras na engine: sobretensão em entrada (`inputVoltage`), LED/opto com polaridade (`polarized`) e orçamento de corrente declarativo (`currentMa`/`maxCurrentMa` → falha `overload`, exemplo `orcamento-corrente`). Ver [regras elétricas](docs/COMPONENT-SDK.md#regras-elétricas-f70). Arduino está no roadmap (F7.1) |
+| Projetos e offline | Vários projetos salvos no navegador (IndexedDB): abrir, renomear, duplicar, excluir (botão **Projetos**). Funciona **offline** depois da primeira visita e pode ser **instalado como app** (PWA) || SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 | SCADA em Rust | Exemplo de cliente Modbus com interface (egui) em [clients/rust-scada](clients/rust-scada) |
 
 ## Começando
@@ -30,6 +34,10 @@ npm run preview        # serve o build localmente
 npm run check          # typecheck + valida manifestos/projetos + testes (rode antes de abrir PR)
 npm run import:v05 -- quadro-lab-projeto.json   # converte projeto salvo no protótipo 0.5
 ```
+
+**Offline e instalação:** abra o site uma vez (ex.: <https://accorsirodrigo.github.io/eletric-automation-simulator/>) e ele passa a funcionar sem internet. Para instalar como app, use **⤓ Instalar** na barra (quando o navegador oferecer) ou "Instalar app"/"Adicionar à tela inicial" no menu do navegador. Quando sair versão nova, aparece **Nova versão disponível — Recarregar**. O service worker só é registrado no build (`npm run build` + `npm run preview`), não no `npm run dev`.
+
+**Projetos salvos:** cada projeto alterado entra na lista **Projetos**, salvo automaticamente neste navegador (IndexedDB; se indisponível, `localStorage`). Exemplos e "Novo" só entram na lista quando você os altera; **Abrir** (arquivo) salva na hora. O autosave único das versões anteriores é migrado sozinho na primeira abertura. Para outro computador, use **Exportar**.
 
 **Componente novo:** cada um é uma pasta em `components/` com `manifest.json` + `docs.md` ([docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md)). No Claude Code, a skill `novo-componente` (em `.claude/skills/`) guia a criação de componentes físicos (sinaleiros, botões, contatores, sensores…) por entrevista e já testa o resultado.
 
@@ -54,6 +62,7 @@ Mapa padrão do CLP (Unit 1, endereços base 0):
 | Saídas Q | coils 0+ (só leitura) |
 | Memórias M (comandos do SCADA) | coils 100+ |
 | Words MW (setpoints) | holding registers 0+ |
+| Memórias REAL MD (setpoints/ganhos com decimais) | holding registers 100+ (float32, leitura/escrita) |
 | AI | input registers 0+ (bruto 0–27648) e 100+ (float32) |
 | Tempo decorrido dos temporizadores | input registers 200+ (uint32 ms) |
 | AQ | input registers 300+ (float32) |
@@ -74,7 +83,7 @@ cargo run --example probe                  # teste sem interface: imprime um cic
 
 ```
 apps/
-  web/       interface (Vite + React); engine roda num Web Worker
+  web/       interface (Vite + React); engine roda num Web Worker; projetos em IndexedDB (src/persistence), PWA (pwa/, public/)
 packages/
   core/      contratos TS, schema do manifesto, registry, formato de projeto (sem UI, sem Node)
   engine/    simulação headless (roda em Node, Web Worker, bridge) + tempo virtual

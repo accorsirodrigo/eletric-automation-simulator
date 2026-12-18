@@ -32,9 +32,10 @@
 3. Cada fonte marca suas redes com rótulos de potencial: CC `G1+`/`G1-`, trifásica `G2~L1`/`G2~L2`/`G2~L3`.
 4. Uma `load` energiza se um borne está na rede `X+` e o outro na `X-` da **mesma** fonte (e tensão nominal compatível). Uma `three-phase-load` energiza com três fases distintas da mesma fonte; a ordem define o sentido de giro.
 5. As cargas são atualizadas de forma síncrona e o passo se repete até estabilizar (selo, intertravamento).
-6. Falhas: `short-circuit` (potenciais de classes diferentes na mesma rede — +/−, fase/fase, CC/fase; as fontes envolvidas param de energizar), `oscillation` (estado repetido sem convergir, ex.: cigarra), `voltage-mismatch`.
+6. Temporizadores (`timer`) são avaliados junto com as cargas, a partir do tempo virtual atual. `advance(ms)` percorre os eventos em ordem: vencimentos de temporizador e varreduras de CLP, cada um no instante exato (no mesmo instante, o temporizador vem antes da varredura). Ver [ADR 0009](adr/0009-temporizadores-declarativos.md).
+7. Falhas: `short-circuit` (potenciais de classes diferentes na mesma rede — +/−, fase/fase, CC/fase; as fontes envolvidas param de energizar), `oscillation` (estado repetido sem convergir, ex.: cigarra), `voltage-mismatch`.
 
-Limitações conhecidas: sem corrente, sem queda de tensão, sem tempo (TON/TOF virão com o scheduler de tempo virtual), sem cargas monofásicas CA (ex.: bobina 220 Vca entre fase e neutro) — virá com neutro/fase-neutro.
+Limitações conhecidas: sem corrente, sem queda de tensão, sobrecarga térmica como comando do usuário (tempo fixo, sem curva de disparo), sem cargas monofásicas CA (ex.: bobina 220 Vca entre fase e neutro) — virá com neutro/fase-neutro.
 
 ## Próximos domínios
 

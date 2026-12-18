@@ -59,6 +59,7 @@ function kicker(space: ReturnType<typeof addressSpaceOf>): string {
     space.analogOut?.length ? `${space.analogOut.length} AQ` : undefined,
     range(space.memory),
     range(space.words),
+    range(space.reals),
     range(space.timers),
     range(space.counters),
     range(space.pids),

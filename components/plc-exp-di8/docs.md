@@ -23,4 +23,6 @@ Módulo de 8 entradas digitais 24 Vcc (tipo PNP/sink) para o barramento do CLP.
 
 - `powered` (boolean, calculado) — Barramento OK
 
+**Regras elétricas:** entradas de 24 V (`inputVoltage`): + acima de 24 V gera a falha `input-overvoltage` e a entrada lê 0.
+
 _Modelo lógico/didático; em equipamentos reais a identificação dos bornes e o endereçamento variam por fabricante._

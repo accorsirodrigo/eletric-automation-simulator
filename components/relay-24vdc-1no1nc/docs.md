@@ -17,4 +17,6 @@ Relé auxiliar independente, com uma bobina virtual de 24 Vcc e dois contatos au
 
 > K1, K2 etc. são identificadores de relés distintos. Não são bornes nem contatos automaticamente vinculados a um contator KM.
 
+**Consumo declarado:** ~21 mA na bobina (`currentMa`). Entra no orçamento de corrente (docs/COMPONENT-SDK.md): passar do limite gera a falha `overload` (só aviso, nada desliga).
+
 _Origem: protótipo v0.5, tipo `relay`. Modelo lógico/didático; em equipamentos reais a identificação dos bornes varia por fabricante._

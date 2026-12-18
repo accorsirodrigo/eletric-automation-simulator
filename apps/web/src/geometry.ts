@@ -34,9 +34,19 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   const isPlc = m.behaviors.some((b) => b.type === 'plc-runtime');
   const hasSlider = (m.states ?? []).some((s) => s.control?.kind === 'slider');
   const hasSelector = (m.states ?? []).some((s) => s.control?.kind === 'selector');
+  const hasProcess = m.behaviors.some((b) => b.type === 'process');
+  const sliders = (m.states ?? []).filter((s) => s.control?.kind === 'slider').length;
+  const meters = m.behaviors.filter((b) => b.type === 'analog-meter').length;
 
-  const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0);
-  const h = isPlc ? 172 : hasSlider ? 128 : 118;
+  const w = Math.max(112, maxRow * TERMINAL_SPACING + 16, hasSelector ? 150 : 0, isPlc ? 300 : 0, hasProcess ? 190 : 0);
+  // altura que os controles e as contagens de temporizador pedem (mesmas medidas do CSS da face)
+  const rows = [
+    ...(m.states ?? []).map((s) => (s.control ? (s.control.kind === 'slider' ? 44 : 28) : 0)).filter(Boolean),
+    ...m.behaviors.filter((b) => b.type === 'timer' && b.elapsed).map(() => 26),
+  ];
+  const need = rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * 5;
+  // processo: barra + chaves de estado + indicadores + sliders
+  const h = isPlc ? 172 : hasProcess ? 160 + meters * 22 + sliders * 40 : Math.max(hasSlider ? 128 : 118, 50 + need + 34);
 
   const row = (list: TerminalDef[], side: 'top' | 'bottom'): TerminalPoint[] => {
     const span = (list.length - 1) * TERMINAL_SPACING;

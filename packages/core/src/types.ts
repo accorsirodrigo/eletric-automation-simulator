@@ -55,6 +55,12 @@ export interface PowerSourceBehavior {
   negative: string;
   voltage: number;
   kind: 'dc' | 'ac';
+  /**
+   * Capacidade declarada da fonte, em mA. Se a soma de `currentMa` das cargas energizadas
+   * por ela passar disso, a engine gera a falha `overload` (só aviso; nada é desligado).
+   * Ausente = sem limite.
+   */
+  maxCurrentMa?: number;
 }
 
 /** Carga (bobina, lâmpada): energiza quando os dois bornes fecham circuito na mesma fonte. */
@@ -65,6 +71,13 @@ export interface LoadBehavior {
   state: string;
   /** Se definido, só energiza com fonte desta tensão (gera aviso caso contrário). */
   ratedVoltage?: number;
+  /**
+   * Carga com polaridade (LED, entrada de optoacoplador): só energiza com o + no 1º borne
+   * e o − no 2º. Invertida não energiza e gera a falha `reverse-polarity`. Ausente = sem polaridade.
+   */
+  polarized?: boolean;
+  /** Consumo declarado quando energizada, em mA (orçamento de corrente; ver `maxCurrentMa`). */
+  currentMa?: number;
 }
 
 /** Fonte trifásica: três potenciais de fase distintos (sequência L1→L2→L3). */
@@ -165,10 +178,22 @@ export interface PlcRuntimeBehavior {
   analogOutputs?: PlcAnalogOutput[];
   /** Aceita módulos de expansão no barramento (ver plc-expansion). Ausente = sem expansão. */
   expansion?: { maxModules: number };
+  /**
+   * Tensão nominal das entradas digitais (V). O + de uma fonte de tensão maior gera a falha
+   * `input-overvoltage` e a entrada lê 0. Ausente = aceita qualquer tensão CC (comportamento antigo).
+   */
+  inputVoltage?: number;
+  /**
+   * Corrente máxima de cada saída digital (mA). Cargas energizadas pela saída (com `currentMa`)
+   * acima disso geram a falha `overload`. Ausente = sem limite.
+   */
+  outputMaxCurrentMa?: number;
   /** Quantidade de memórias M0..Mn-1. */
   memoryBits: number;
   /** Quantidade de words INT16 MW0..MWn-1 (setpoints, valores calculados). */
   memoryWords?: number;
+  /** Quantidade de memórias REAL (float32) MD0..MDn-1 (ganhos, setpoints com casas decimais). Ausente = 0. */
+  memoryReals?: number;
   /** Quantidade de temporizadores T0..Tn-1 (TON, TOF, TP). */
   timers: number;
   /** Quantidade de contadores C0..Cn-1 (CTU, CTD, CTUD). Ausente = 0. */
@@ -208,6 +233,8 @@ export interface PlcModbusMap {
   counterValue?: number;
   /** Malhas PID: SP, PV e saída em float32 (6 registradores por malha) → input registers (leitura). */
   pidFloat?: number;
+  /** Memórias REAL MD → holding registers float32 em 2 registradores (leitura/escrita). */
+  reals?: number;
 }
 
 /**
@@ -224,6 +251,10 @@ export interface PlcExpansionBehavior {
   outputSupply?: string;
   /** Borne de referência das saídas analógicas (ex.: "M"); obrigatório se houver saídas analógicas. */
   analogCommon?: string;
+  /** Tensão nominal das entradas digitais do módulo (V); ver PlcRuntimeBehavior.inputVoltage. */
+  inputVoltage?: number;
+  /** Corrente máxima de cada saída digital do módulo (mA); ver PlcRuntimeBehavior.outputMaxCurrentMa. */
+  outputMaxCurrentMa?: number;
   digitalInputs?: PlcDigitalIo[];
   digitalOutputs?: PlcDigitalIo[];
   analogInputs?: PlcAnalogInput[];
@@ -247,8 +278,120 @@ export interface AnalogMeterBehavior {
   unit: string;
 }
 
+/**
+ * Temporizador declarativo dirigido pelo tempo virtual da engine (`advance(ms)`).
+ * A condição de entrada é o E (AND) dos estados boolean de `inputs`; o resultado vai para `output`.
+ * - on-delay (TON): output liga após o preset com a condição verdadeira; cai junto com a condição.
+ * - off-delay (TOF): output liga junto com a condição; desliga o preset depois que ela cai.
+ * - pulse (TP): na borda de subida da condição, output fica ligado pelo preset (não redisparável).
+ * `latch` (só on-delay): ao completar, escreve true em output e não limpa; o usuário rearma
+ * desligando o estado (que então precisa de control toggle). Ex.: relé térmico.
+ */
+export interface TimerBehavior {
+  type: 'timer';
+  mode: 'on-delay' | 'off-delay' | 'pulse';
+  /** Estados boolean do componente; condição = todos verdadeiros. */
+  inputs: string[];
+  /** Estado boolean escrito pelo temporizador. */
+  output: string;
+  /** Tempo fixo em ms (use presetMs OU presetState). */
+  presetMs?: number;
+  /** Estado number com o tempo ajustável por instância (slider/selector). */
+  presetState?: string;
+  /** Unidade de presetState (padrão "s"). */
+  presetUnit?: 'ms' | 's' | 'min';
+  /** Estado number calculado com o tempo decorrido em ms (para a UI e o Modbus). */
+  elapsed?: string;
+  /** Só on-delay: ao completar, liga output e mantém até o rearme manual. */
+  latch?: boolean;
+}
+
+/**
+ * Entrada de um processo simulado. A fração de acionamento f (0..1) vem de um estado do
+ * próprio componente: boolean (bomba ligada = 1), number escalado de min..max (válvula
+ * proporcional lida por um analog-meter, válvula manual em slider; NaN = 0) ou, sem
+ * `state`, constante 1 (perda fixa, vazão de consumo).
+ */
+export interface ProcessInput {
+  /** Estado do próprio componente (boolean ou number). Ausente = sempre 1. */
+  state?: string;
+  /** Faixa do estado number que corresponde a f = 0..1 (padrão: min/max do control, ou 0..1). */
+  min?: number;
+  max?: number;
+  /**
+   * integrator: taxa em unidade/s com f = 1 (positivo enche/aquece, negativo esvazia).
+   * first-order: deslocamento do valor de equilíbrio com f = 1 (ex.: +300 °C com a resistência ligada).
+   */
+  gain: number;
+  /** Rótulo para a ficha/face (ex.: "Bomba", "Saída"). */
+  label?: string;
+}
+
+/**
+ * Processo simulado (tanque, forno, pressão...) integrado no tempo virtual pela engine,
+ * em subpassos fixos dentro de advance(ms). Escreve o valor num estado number calculado.
+ * - integrator: dx/dt = Σ gain·f — nível de tanque (limitado a min..max).
+ * - first-order: τ·dx/dt = (base + Σ gain·f) − x — temperatura com perda para o ambiente.
+ */
+export interface ProcessBehavior {
+  type: 'process';
+  model: 'integrator' | 'first-order';
+  /** Estado number calculado com a variável de processo; o default é o valor inicial. */
+  state: string;
+  min: number;
+  max: number;
+  unit: string;
+  inputs: ProcessInput[];
+  /** first-order: constante de tempo em segundos. */
+  timeConstantS?: number;
+  /** first-order: valor de equilíbrio sem entradas (ex.: temperatura ambiente). Padrão: min. */
+  base?: number;
+  /** Rótulo da variável (ex.: "Nível", "Temperatura"). */
+  label?: string;
+}
+
+/**
+ * Transmissor analógico: converte um estado number (ex.: nível de um process) em sinal
+ * 0–10 V / 4–20 mA no par [SIG, COM], lido por entradas AI ou indicadores. Linear de
+ * rangeMin..rangeMax para outMin..outMax, limitado à faixa de saída.
+ */
+export interface AnalogTransmitterBehavior {
+  type: 'analog-transmitter';
+  signal: 'voltage' | 'current';
+  /** [SIG, COM] */
+  terminals: [string, string];
+  /** Estado number lido (qualquer estado do componente). */
+  state: string;
+  rangeMin: number;
+  rangeMax: number;
+  outMin: number;
+  outMax: number;
+}
+
+/**
+ * Chave de limiar com histerese (chave de nível, termostato, pressostato): escreve um estado
+ * boolean a partir de um estado number. `above`: liga com valor ≥ at e desliga abaixo de
+ * at − hysteresis. `below`: liga com valor ≤ at e desliga acima de at + hysteresis.
+ * Combine com `contact` para gerar o contato elétrico.
+ */
+export interface ThresholdBehavior {
+  type: 'threshold';
+  /** Estado number observado. */
+  input: string;
+  /** Estado boolean calculado. */
+  state: string;
+  mode: 'above' | 'below';
+  /** Limiar: constante ou id de um estado number (ex.: ajuste do termostato em slider). */
+  at: number | string;
+  hysteresis?: number;
+}
+
 export type BehaviorDef =
   | PowerSourceBehavior
+  | TimerBehavior
+  | ProcessBehavior
+  | AnalogTransmitterBehavior
+  | ThresholdBehavior
   | AnalogSourceBehavior
   | PlcRuntimeBehavior
   | PlcExpansionBehavior
@@ -331,7 +474,7 @@ export type CompareOp = '>' | '>=' | '<' | '<=' | '==' | '<>';
 
 /**
  * Operando numérico de um bloco Ladder: constante (número) ou endereço legível —
- * AIx, MWx, AQx, Tx.ET (tempo decorrido em ms) ou Cx.CV (valor do contador).
+ * AIx, MWx, MDx (REAL), AQx, Tx.ET (tempo decorrido em ms), Cx.CV (valor do contador) ou PIDx.OUT.
  */
 export type LadderOperand = number | string;
 
@@ -357,7 +500,7 @@ export type LadderOutput =
    * reset (R), load (LD) e down (CD do CTUD) são bits opcionais lidos como contato NA.
    */
   | { kind: 'ctu' | 'ctd' | 'ctud'; address: string; preset: LadderOperand; reset?: string; load?: string; down?: string }
-  /** MOVE: copia `source` (AIx/MWx/AQx/Tx.ET/Cx.CV) ou a constante `value` para MWx/AQx. */
+  /** MOVE: copia `source` (AIx/MWx/MDx/AQx/Tx.ET/Cx.CV) ou a constante `value` para MWx/MDx/AQx. */
   | { kind: 'move'; address: string; source?: string; value?: number }
   /** address := in1 (op) in2. Divisão por zero não escreve. */
   | { kind: 'add' | 'sub' | 'mul' | 'div'; address: string; in1: LadderOperand; in2: LadderOperand }
@@ -377,7 +520,7 @@ export type LadderOutput =
   | LadderPid;
 
 /**
- * PID (estilo PID_Compact simplificado) na malha PIDx, escrevendo em `output` (AQx ou MWx).
+ * PID (estilo PID_Compact simplificado) na malha PIDx, escrevendo em `output` (AQx, MDx ou MWx).
  * Ganhos e setpoint podem vir de constantes ou endereços (ex.: setpoint em MW escrito via Modbus).
  */
 export interface LadderPid {
@@ -421,7 +564,19 @@ export interface Wire {
   to: TerminalRef;
   color?: string;
   label?: string;
+  /**
+   * Desenho do fio na bancada: curva ou ortogonal (segmentos horizontais/verticais).
+   * Ausente = preferência global da interface. Só apresentação: não afeta a simulação.
+   */
+  route?: WireRoute;
+  /**
+   * Pontos de dobra de uma rota ortogonal ajustada à mão (mm da placa). Cada ponto é um canto
+   * em que o fio chega na vertical e sai na horizontal. Ausente = rota automática.
+   */
+  points?: { x: number; y: number }[];
 }
+
+export type WireRoute = 'curve' | 'ortho';
 
 export type ModbusTable = 'coil' | 'discrete-input' | 'holding-register' | 'input-register';
 

@@ -15,8 +15,8 @@ FBD, SFC e outras linguagens entram como novos compiladores para a mesma IR (`pa
 | Borne | Comportamento |
 |---|---|
 | L+ / M | Alimentação 24 Vcc. `powered = true` quando L+ está no + e M no − da mesma fonte de 24 V. |
-| I0..I3 | Lê 1 quando o borne está no + de uma fonte CC cujo 0 V está no M do CLP (referência comum). |
-| Q0..Q3 | Saída tipo fonte (PNP): Q = 1 liga o borne ao L+. |
+| I0..I3 | Lê 1 quando o borne está no + de uma fonte CC cujo 0 V está no M do CLP (referência comum). Entradas de 24 V (`inputVoltage: 24`): + de fonte acima de 24 V → falha `input-overvoltage` e a entrada lê 0. |
+| Q0..Q3 | Saída tipo fonte (PNP): Q = 1 liga o borne ao L+. Limite declarado de 500 mA por saída (`outputMaxCurrentMa`): cargas com `currentMa` alimentadas pela saída acima disso → falha `overload` (só aviso). Ver [regras elétricas](COMPONENT-SDK.md#regras-elétricas-f70). |
 | AI0 | 0–10 V. Lê o simulador `analog-source` cujo SIG está no borne e o COM no M. |
 | AI1 | 4–20 mA. Fora de 3,6–21 mA → sinal inválido (`null`, NAMUR NE43). Dentro, limitado a 4–20. |
 
@@ -55,12 +55,24 @@ O CLI headless (`packages/modbus/src/cli.ts`) avança o tempo junto do relógio 
 | Contadores | C0..C7 (bit = Q / QU); `C0.CV` = valor atual | ✓ | via CTU/CTD/CTUD |
 | Malhas PID | PID0..PID1; `PID0.OUT` = saída calculada | ✓ (número) | via bloco PID |
 | Words INT16 | MW0..MW15 | ✓ (número) | ✓ (`MW0 := expr;`, MOVE) e via Modbus |
+| Memórias REAL (float32) | MD0..MD15 | ✓ (número) | ✓ (`MD0 := expr;`, MOVE, matemática, SCALE, PID) e via Modbus |
 | Analógicas | AI0 (V), AI1 (mA) | ✓ (número) | — |
 | Saídas analógicas | AQ0.. (com módulo AQ2) | ✓ (número) | ✓ (`AQ0 := expr;`, MOVE) |
 
-Quantidades vêm do manifesto (`memoryBits`, `memoryWords`, `timers`, `counters`, `pidLoops`, listas de I/O) — outro CLP com 16 entradas é só outro manifesto. `counters` e `pidLoops` são opcionais (ausente = 0; o editor esconde os blocos).
+Quantidades vêm do manifesto (`memoryBits`, `memoryWords`, `memoryReals`, `timers`, `counters`, `pidLoops`, listas de I/O) — outro CLP com 16 entradas é só outro manifesto. `counters` e `pidLoops` são opcionais (ausente = 0; o editor esconde os blocos).
 
-**Operandos numéricos** (comparações, MOVE, matemática, SCALE, PID, PT/PV de temporizadores e contadores): constante ou `AIx`, `MWx`, `AQx`, `Tx.ET`, `Cx.CV`, `PIDx.OUT`.
+**Operandos numéricos** (comparações, MOVE, matemática, SCALE, PID, PT/PV de temporizadores e contadores): constante ou `AIx`, `MWx`, `MDx`, `AQx`, `Tx.ET`, `Cx.CV`, `PIDx.OUT`.
+
+### Memórias REAL (MD)
+
+`MDx` guarda números com casas decimais (REAL de 32 bits, IEEE-754), para ganhos, setpoints e grandezas de processo sem escalar por 10/100 numa MW. Destinos MD **não** arredondam nem saturam em INT16: o valor é arredondado para float32 (como no Modbus) e satura em ±3,4·10³⁸. Expressão inválida (sinal ausente, divisão por zero, NaN) não escreve. Escrita externa (Modbus/IHM) aceita só número finito. CLPs sem `memoryReals` continuam iguais; programas existentes não mudam.
+
+```
+MD0 := SCALE(AI1, 4, 20, 0, 100);   // nível em % com decimais
+PID0(SP := MD1, PV := MD0, KP := MD2, TI := MD3, ..., OUT => AQ0);
+```
+
+Em Ladder, `"MD0"` vale como operando e como destino de MOVE/ADD/SUB/MUL/DIV/LIMIT/SCALE e saída do PID.
 
 ## Módulos de expansão
 
@@ -71,7 +83,7 @@ O CLP genérico aceita até **8 módulos** no barramento (`expansion.maxModules`
 ```
 
 - **Endereçamento contínuo:** cada área (I, Q, AI, AQ) continua de onde a CPU parou, na ordem dos slots. CPU com I0–I3 + DI8 no slot 1 → I4–I11; DO8 no slot 2 → Q4–Q11; AI4 → a partir de AI2. Sem `slot`, vale a ordem no projeto (depois dos numerados). Trocar o slot renumera; o compilador acusa endereços que deixaram de existir.
-- **Barramento:** o módulo é alimentado e comandado pela CPU. O estado `powered` (LED) acompanha a CPU. Entradas digitais leem 1 com o + da fonte cujo 0 V é o M da CPU, como na CPU. Saídas digitais conectam o borne L+ do próprio módulo (alimentação das saídas). Entradas analógicas usam o M da CPU como referência; saídas analógicas usam o M do próprio módulo.
+- **Barramento:** o módulo é alimentado e comandado pela CPU. O estado `powered` (LED) acompanha a CPU. Entradas digitais leem 1 com o + da fonte cujo 0 V é o M da CPU, como na CPU, com a tensão nominal do **módulo** (`inputVoltage`). Saídas digitais conectam o borne L+ do próprio módulo (alimentação das saídas), com o limite de corrente do módulo (`outputMaxCurrentMa`). Entradas analógicas usam o M da CPU como referência; saídas analógicas usam o M do próprio módulo.
 - **Saídas analógicas:** o programa escreve em unidade de engenharia (V ou mA). O sinal é limitado à faixa do módulo; com a CPU fora de RUN a saída vai a 0 (em 4–20 mA isso é falha de sinal para quem lê).
 - **Na interface:** um módulo adicionado da biblioteca acopla sozinho na primeira CPU com vaga. O Inspector mostra *Acoplado a*, *Slot* e o endereço global de cada borne; os bornes do módulo na placa exibem o endereço global.
 - **Indicador analógico** (`analog-meter-v`, `analog-meter-ma`): mostra o valor de uma AQ (ou de um simulador) ligada em SIG/COM; "—" sem sinal válido.
@@ -134,8 +146,12 @@ Estilo PID_Compact simplificado, posicional, calculado a cada `sampleMs` de **te
 - Saída = P + I + D limitada a `outMin..outMax`. **Anti-windup**: com a saída saturada, a integral fica limitada ao que cabe na faixa — a saída sai da saturação assim que o erro inverte.
 - **Manual** (`manual` = bit em 1): saída = `manualValue` (limitado); a integral acompanha para voltar ao automático sem degrau.
 - **EN** (condição da rede) falso: malha congelada (não calcula nem escreve). PV inválido (`AIx` ausente): mantém a saída e sinaliza `PV inválido` no monitor.
-- Kp, Ti, Td, SP e PV aceitam operandos (ex.: SP em `MW0` escrito pelo SCADA; Kp em `MW5` com `MUL`/`DIV` antes, se precisar de casas decimais).
+- Kp, Ti, Td, SP e PV aceitam operandos (ex.: SP em `MD0` ou `MW0` escrito pelo SCADA; Kp com casas decimais em `MD2`).
 - Estado por instância `PIDx` (manifesto `pidLoops`). O monitor e o Modbus mostram SP, PV e saída.
+
+### Malha fechada com processo simulado
+
+Os componentes da categoria **Processos** (tanque, forno — ver [COMPONENT-SDK.md](COMPONENT-SDK.md#processos-simulados)) fecham a malha na bancada: o transmissor do processo vai na AI, o programa calcula e a AQ comanda a válvula/potência. Exemplos: `processo-tanque-pid-nivel` (Ladder: AI → SCALE em MD → PID com Kp/Ti em MD → AQ 4–20 mA na válvula) e `processo-forno-pid` (ST: PID 0–10 V ou liga/desliga com histerese no SSR, termostato NF de segurança em série).
 
 ## Ladder (formato JSON no projeto)
 
@@ -264,5 +280,4 @@ import { compileSt, compileLadder, ladderToSt, PlcRuntime } from '@quadrolab/plc
 ## Próximos passos
 
 - Ladder: blocos com mais de uma entrada booleana desenhados como caixas com pinos (hoje R/LD/CD são bits por endereço), ENO.
-- REAL em memória (MD) para ganhos e setpoints com casas decimais sem escalar por MW.
 - Contadores e PID retentivos configuráveis; autoajuste do PID.

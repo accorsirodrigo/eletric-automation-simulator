@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "power-supply-5vdc",
   "name": "Fonte 5 Vcc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Alimentação",
   "prefix": "G",
   "description": "Fonte de 5 Vcc para lógica e módulos de interface (ex.: USB, regulador 7805).",
@@ -30,6 +30,7 @@
   "behaviors": [
     {
       "type": "power-source",
+      "maxCurrentMa": 500,
       "positive": "5V",
       "negative": "GND",
       "voltage": 5,

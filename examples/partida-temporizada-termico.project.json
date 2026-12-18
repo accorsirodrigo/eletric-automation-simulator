@@ -1,0 +1,467 @@
+{
+  "formatVersion": 1,
+  "name": "Partida direta com temporizador e relé térmico por tempo",
+  "components": [
+    {
+      "id": "PS1",
+      "type": "power-supply-24vdc",
+      "position": {
+        "x": 60,
+        "y": 72
+      }
+    },
+    {
+      "id": "SE1",
+      "type": "emergency-stop-nc",
+      "position": {
+        "x": 220,
+        "y": 72
+      }
+    },
+    {
+      "id": "S0",
+      "type": "pushbutton-nc",
+      "position": {
+        "x": 365,
+        "y": 72
+      }
+    },
+    {
+      "id": "S1",
+      "type": "pushbutton-no",
+      "position": {
+        "x": 505,
+        "y": 72
+      }
+    },
+    {
+      "id": "KM1",
+      "type": "contactor-3p-24vdc",
+      "position": {
+        "x": 680,
+        "y": 330
+      }
+    },
+    {
+      "id": "H1",
+      "type": "pilot-lamp-24vdc-green",
+      "position": {
+        "x": 1000,
+        "y": 330
+      },
+      "label": "Motor em regime"
+    },
+    {
+      "id": "F1",
+      "type": "three-phase-supply-380vac",
+      "position": {
+        "x": 60,
+        "y": 330
+      }
+    },
+    {
+      "id": "Q1",
+      "type": "circuit-breaker-3p",
+      "position": {
+        "x": 245,
+        "y": 330
+      },
+      "states": {
+        "on": true
+      }
+    },
+    {
+      "id": "FR1",
+      "type": "thermal-overload-relay",
+      "position": {
+        "x": 650,
+        "y": 575
+      }
+    },
+    {
+      "id": "M1",
+      "type": "motor-3ph",
+      "position": {
+        "x": 1000,
+        "y": 575
+      }
+    },
+    {
+      "id": "KT1",
+      "type": "timer-relay-24vdc-on-delay",
+      "label": "Retardo de regime",
+      "position": {
+        "x": 860,
+        "y": 330
+      },
+      "states": {
+        "delay": 5
+      }
+    },
+    {
+      "id": "H2",
+      "type": "pilot-lamp-24vdc-red",
+      "label": "Falha térmica",
+      "position": {
+        "x": 1130,
+        "y": 330
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "SE1",
+        "terminal": "11"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "S1",
+        "terminal": "13"
+      }
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "S1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "A1"
+      }
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "13"
+      }
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "KM1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "A1"
+      }
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "KM1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "H1",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "F1",
+        "terminal": "L1"
+      },
+      "to": {
+        "component": "Q1",
+        "terminal": "1"
+      },
+      "color": "#ce7553"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "Q1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "1"
+      },
+      "color": "#ce7553"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "KM1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "FR1",
+        "terminal": "1"
+      },
+      "color": "#ce7553"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "FR1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "M1",
+        "terminal": "U"
+      },
+      "color": "#ce7553"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "F1",
+        "terminal": "L2"
+      },
+      "to": {
+        "component": "Q1",
+        "terminal": "3"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "Q1",
+        "terminal": "4"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "3"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "KM1",
+        "terminal": "4"
+      },
+      "to": {
+        "component": "FR1",
+        "terminal": "3"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "FR1",
+        "terminal": "4"
+      },
+      "to": {
+        "component": "M1",
+        "terminal": "V"
+      },
+      "color": "#d6c16b"
+    },
+    {
+      "id": "w17",
+      "from": {
+        "component": "F1",
+        "terminal": "L3"
+      },
+      "to": {
+        "component": "Q1",
+        "terminal": "5"
+      },
+      "color": "#9384d4"
+    },
+    {
+      "id": "w18",
+      "from": {
+        "component": "Q1",
+        "terminal": "6"
+      },
+      "to": {
+        "component": "KM1",
+        "terminal": "5"
+      },
+      "color": "#9384d4"
+    },
+    {
+      "id": "w19",
+      "from": {
+        "component": "KM1",
+        "terminal": "6"
+      },
+      "to": {
+        "component": "FR1",
+        "terminal": "5"
+      },
+      "color": "#9384d4"
+    },
+    {
+      "id": "w20",
+      "from": {
+        "component": "FR1",
+        "terminal": "6"
+      },
+      "to": {
+        "component": "M1",
+        "terminal": "W"
+      },
+      "color": "#9384d4"
+    },
+    {
+      "id": "w21",
+      "from": {
+        "component": "SE1",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "FR1",
+        "terminal": "95"
+      }
+    },
+    {
+      "id": "w22",
+      "from": {
+        "component": "FR1",
+        "terminal": "96"
+      },
+      "to": {
+        "component": "S0",
+        "terminal": "11"
+      }
+    },
+    {
+      "id": "w101",
+      "from": {
+        "component": "KM1",
+        "terminal": "A1"
+      },
+      "to": {
+        "component": "KT1",
+        "terminal": "A1"
+      }
+    },
+    {
+      "id": "w102",
+      "from": {
+        "component": "KT1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    },
+    {
+      "id": "w103",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "KT1",
+        "terminal": "15"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w104",
+      "from": {
+        "component": "KT1",
+        "terminal": "18"
+      },
+      "to": {
+        "component": "H1",
+        "terminal": "X1"
+      }
+    },
+    {
+      "id": "w105",
+      "from": {
+        "component": "PS1",
+        "terminal": "L+"
+      },
+      "to": {
+        "component": "FR1",
+        "terminal": "97"
+      },
+      "color": "#e76f52"
+    },
+    {
+      "id": "w106",
+      "from": {
+        "component": "FR1",
+        "terminal": "98"
+      },
+      "to": {
+        "component": "H2",
+        "terminal": "X1"
+      }
+    },
+    {
+      "id": "w107",
+      "from": {
+        "component": "H2",
+        "terminal": "X2"
+      },
+      "to": {
+        "component": "PS1",
+        "terminal": "M"
+      },
+      "color": "#458dde"
+    }
+  ],
+  "board": {
+    "widthMm": 1300,
+    "heightMm": 820,
+    "rails": [
+      {
+        "id": "rail-1",
+        "x": 22,
+        "y": 151,
+        "length": 1228,
+        "orientation": "h"
+      },
+      {
+        "id": "rail-2",
+        "x": 22,
+        "y": 406,
+        "length": 1228,
+        "orientation": "h"
+      },
+      {
+        "id": "rail-3",
+        "x": 22,
+        "y": 648,
+        "length": 1228,
+        "orientation": "h"
+      }
+    ]
+  }
+}

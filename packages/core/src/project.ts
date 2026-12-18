@@ -14,13 +14,16 @@ export function validateProject(project: Project, registry: ComponentRegistry): 
     if (!registry.has(c.type)) issues.push(`componente "${c.id}": tipo "${c.type}" não registrado`);
     instances.set(c.id, c.type);
     if (c.states && registry.has(c.type)) {
-      const defs = registry.get(c.type).states ?? [];
+      const m = registry.get(c.type);
+      const defs = m.states ?? [];
+      // condição inicial de processo simulado (nível, temperatura) pode ser definida por instância
+      const processStates = new Set(m.behaviors.flatMap((b) => (b.type === 'process' ? [b.state] : [])));
       for (const [sid, value] of Object.entries(c.states)) {
         const def = defs.find((s) => s.id === sid);
         if (!def) issues.push(`componente "${c.id}": estado inicial "${sid}" não existe`);
-        else if (!def.control) issues.push(`componente "${c.id}": estado "${sid}" é calculado, não pode ter valor inicial`);
+        else if (!def.control && !processStates.has(sid)) issues.push(`componente "${c.id}": estado "${sid}" é calculado, não pode ter valor inicial`);
         else if (typeof value !== def.type) issues.push(`componente "${c.id}": estado "${sid}" espera ${def.type}`);
-        else if (def.control.kind === 'selector' && !def.control.options?.some((o) => o.value === value)) {
+        else if (def.control?.kind === 'selector' && !def.control.options?.some((o) => o.value === value)) {
           issues.push(`componente "${c.id}": posição ${String(value)} inválida para "${sid}"`);
         }
       }
@@ -49,6 +52,11 @@ export function validateProject(project: Project, registry: ComponentRegistry): 
     wireIds.add(w.id);
     checkRef(`fio ${w.id}`, w.from.component, w.from.terminal);
     checkRef(`fio ${w.id}`, w.to.component, w.to.terminal);
+    if (w.route !== undefined && w.route !== 'curve' && w.route !== 'ortho') issues.push(`fio ${w.id}: rota "${String(w.route)}" inválida (curve ou ortho)`);
+    if (w.points !== undefined) {
+      const ok = Array.isArray(w.points) && w.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+      if (!ok) issues.push(`fio ${w.id}: pontos de rota inválidos (esperado [{ x, y }] em mm)`);
+    }
   }
   const used = new Set<string>();
   for (const b of project.modbus?.bindings ?? []) {
