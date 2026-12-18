@@ -1,5 +1,7 @@
 # SDK de componentes (manifesto v1)
 
+> **Com um agente (Claude Code):** a skill [`novo-componente`](../.claude/skills/novo-componente/SKILL.md) entrevista você (descrição, aplicação, tensão, bornes, acionamento), cria o `manifest.json` + `docs.md` só com behaviors existentes e testa com um mini-quadro. Ela recusa o que exige código novo (CLP, relé programável, Arduino, temporizadores).
+
 Um componente é uma pasta:
 
 ```

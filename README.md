@@ -30,6 +30,8 @@ npm run check          # typecheck + valida manifestos/projetos + testes (rode a
 npm run import:v05 -- quadro-lab-projeto.json   # converte projeto salvo no protótipo 0.5
 ```
 
+**Componente novo:** cada um é uma pasta em `components/` com `manifest.json` + `docs.md` ([docs/COMPONENT-SDK.md](docs/COMPONENT-SDK.md)). No Claude Code, a skill `novo-componente` (em `.claude/skills/`) guia a criação de componentes físicos (sinaleiros, botões, contatores, sensores…) por entrevista e já testa o resultado.
+
 ### Modbus (SCADA, IHM, software próprio)
 
 ```bash
