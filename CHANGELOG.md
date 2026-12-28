@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+### Compartilhar por link
+
+- Botão **Compartilhar**: copia um link com o projeto inteiro comprimido no fragmento `#p=` (sem servidor). Abrir o link carrega o projeto e o guarda na lista deste navegador.
+
 ### Bobina universal
 
 - Relés auxiliares (`relay-24vdc-1no1nc`, `relay-24vdc-2no2nc`, `interface-relay-24vdc-1co`) e contatores (`contactor-2p-24vdc`, `contactor-3p-24vdc`) 1.2.0: a bobina aciona com qualquer tensão (sem `ratedVoltage`); os ids não mudaram.
