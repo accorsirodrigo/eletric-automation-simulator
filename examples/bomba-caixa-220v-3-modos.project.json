@@ -1,0 +1,484 @@
+{
+  "formatVersion": 1,
+  "name": "Bomba da caixa 220 V — manual, semi e automático",
+  "board": {
+    "widthMm": 1300,
+    "heightMm": 820,
+    "rails": []
+  },
+  "components": [
+    {
+      "id": "G",
+      "type": "power-supply-220vac",
+      "label": "Rede 220 V",
+      "position": {
+        "x": 40,
+        "y": 30
+      }
+    },
+    {
+      "id": "QM",
+      "type": "motor-protective-breaker-3p",
+      "label": "Disjuntor motor",
+      "position": {
+        "x": 200,
+        "y": 30
+      }
+    },
+    {
+      "id": "FR",
+      "type": "overload-relay-adjustable",
+      "label": "Proteção por corrente",
+      "position": {
+        "x": 40,
+        "y": 330
+      }
+    },
+    {
+      "id": "S0",
+      "type": "emergency-stop-nc",
+      "label": "Emergência",
+      "position": {
+        "x": 360,
+        "y": 30
+      }
+    },
+    {
+      "id": "SEL",
+      "type": "selector-switch-3pos",
+      "label": "I Manual · 0 Semi · II Auto",
+      "position": {
+        "x": 520,
+        "y": 30
+      }
+    },
+    {
+      "id": "SD",
+      "type": "pushbutton-nc",
+      "label": "Desliga",
+      "position": {
+        "x": 710,
+        "y": 30
+      }
+    },
+    {
+      "id": "SL",
+      "type": "pushbutton-no",
+      "label": "Liga",
+      "position": {
+        "x": 850,
+        "y": 30
+      }
+    },
+    {
+      "id": "KMAN",
+      "type": "relay-24vdc-1no1nc",
+      "label": "Modo manual",
+      "position": {
+        "x": 990,
+        "y": 30
+      }
+    },
+    {
+      "id": "KA",
+      "type": "relay-24vdc-1no1nc",
+      "label": "Modo automático",
+      "position": {
+        "x": 1150,
+        "y": 30
+      }
+    },
+    {
+      "id": "K1",
+      "type": "contactor-3p-24vdc",
+      "label": "Contator da bomba",
+      "position": {
+        "x": 360,
+        "y": 330
+      }
+    },
+    {
+      "id": "M",
+      "type": "submersible-pump-1cv-220vac",
+      "label": "Bomba 1 cv",
+      "position": {
+        "x": 660,
+        "y": 600
+      }
+    },
+    {
+      "id": "TK",
+      "type": "water-tank-level-relay-220vac",
+      "label": "Caixa d'água",
+      "position": {
+        "x": 960,
+        "y": 400
+      },
+      "states": {
+        "level": 20
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": {
+        "component": "G",
+        "terminal": "L"
+      },
+      "to": {
+        "component": "QM",
+        "terminal": "1"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w2",
+      "from": {
+        "component": "QM",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "QM",
+        "terminal": "3"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w3",
+      "from": {
+        "component": "QM",
+        "terminal": "4"
+      },
+      "to": {
+        "component": "QM",
+        "terminal": "5"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w4",
+      "from": {
+        "component": "QM",
+        "terminal": "6"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "1"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w5",
+      "from": {
+        "component": "K1",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "FR",
+        "terminal": "1"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w6",
+      "from": {
+        "component": "FR",
+        "terminal": "2"
+      },
+      "to": {
+        "component": "M",
+        "terminal": "L"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w7",
+      "from": {
+        "component": "M",
+        "terminal": "N"
+      },
+      "to": {
+        "component": "G",
+        "terminal": "N"
+      },
+      "color": "#2f80ed"
+    },
+    {
+      "id": "w8",
+      "from": {
+        "component": "M",
+        "terminal": "AGUA"
+      },
+      "to": {
+        "component": "TK",
+        "terminal": "AGUA"
+      },
+      "color": "#e5484d"
+    },
+    {
+      "id": "w9",
+      "from": {
+        "component": "QM",
+        "terminal": "6"
+      },
+      "to": {
+        "component": "FR",
+        "terminal": "95"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w10",
+      "from": {
+        "component": "FR",
+        "terminal": "96"
+      },
+      "to": {
+        "component": "S0",
+        "terminal": "11"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w11",
+      "from": {
+        "component": "FR",
+        "terminal": "96"
+      },
+      "to": {
+        "component": "TK",
+        "terminal": "L"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w12",
+      "from": {
+        "component": "TK",
+        "terminal": "N"
+      },
+      "to": {
+        "component": "G",
+        "terminal": "N"
+      },
+      "color": "#2f80ed"
+    },
+    {
+      "id": "w13",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "SEL",
+        "terminal": "C"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w14",
+      "from": {
+        "component": "SEL",
+        "terminal": "I"
+      },
+      "to": {
+        "component": "KMAN",
+        "terminal": "A1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w15",
+      "from": {
+        "component": "KMAN",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G",
+        "terminal": "N"
+      },
+      "color": "#2f80ed"
+    },
+    {
+      "id": "w16",
+      "from": {
+        "component": "SEL",
+        "terminal": "II"
+      },
+      "to": {
+        "component": "KA",
+        "terminal": "A1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w17",
+      "from": {
+        "component": "KA",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G",
+        "terminal": "N"
+      },
+      "color": "#2f80ed"
+    },
+    {
+      "id": "w18",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "KA",
+        "terminal": "21"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w19",
+      "from": {
+        "component": "KA",
+        "terminal": "22"
+      },
+      "to": {
+        "component": "SD",
+        "terminal": "11"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w20",
+      "from": {
+        "component": "SD",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "SL",
+        "terminal": "13"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w21",
+      "from": {
+        "component": "SD",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "13"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w22",
+      "from": {
+        "component": "SL",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "14"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w23",
+      "from": {
+        "component": "K1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "TK",
+        "terminal": "MAX1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w24",
+      "from": {
+        "component": "TK",
+        "terminal": "MAX2"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w25",
+      "from": {
+        "component": "K1",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "KMAN",
+        "terminal": "13"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w26",
+      "from": {
+        "component": "KMAN",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w27",
+      "from": {
+        "component": "KA",
+        "terminal": "14"
+      },
+      "to": {
+        "component": "TK",
+        "terminal": "C"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w28",
+      "from": {
+        "component": "TK",
+        "terminal": "NA"
+      },
+      "to": {
+        "component": "K1",
+        "terminal": "A1"
+      },
+      "color": "#8295aa"
+    },
+    {
+      "id": "w29",
+      "from": {
+        "component": "K1",
+        "terminal": "A2"
+      },
+      "to": {
+        "component": "G",
+        "terminal": "N"
+      },
+      "color": "#2f80ed"
+    },
+    {
+      "id": "w30",
+      "from": {
+        "component": "S0",
+        "terminal": "12"
+      },
+      "to": {
+        "component": "KA",
+        "terminal": "13"
+      },
+      "color": "#8295aa"
+    }
+  ]
+}

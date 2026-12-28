@@ -3,10 +3,10 @@
   "schemaVersion": 1,
   "id": "water-tank-level-relay-220vac",
   "name": "Caixa d'água com boia eletrônica 220 Vca",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "Processos",
   "prefix": "TK",
-  "description": "Caixa d'água simulada com boia eletrônica alimentada em 220 Vca e saída a relé NA/NF.",
+  "description": "Caixa d'água simulada com boia eletrônica alimentada em 220 Vca, saída a relé NA/NF e contato de nível máximo.",
   "terminals": [
     {
       "id": "L",
@@ -40,7 +40,7 @@
       "role": "contact",
       "description": "Comum do relé — Contato seco.",
       "position": {
-        "x": 0.25,
+        "x": 0.167,
         "y": 0.92
       }
     },
@@ -49,7 +49,7 @@
       "role": "contact",
       "description": "Contato NA — Fecha com C quando precisa encher; abre quando a caixa enche.",
       "position": {
-        "x": 0.5,
+        "x": 0.333,
         "y": 0.92
       }
     },
@@ -58,7 +58,25 @@
       "role": "contact",
       "description": "Contato NF — Fechado com C em repouso (caixa cheia ou boia sem alimentação).",
       "position": {
-        "x": 0.75,
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "MAX1",
+      "role": "contact",
+      "description": "Nível máximo (NF) — Contato seco fechado enquanto a caixa não está cheia; abre em 90 % ou mais. Funciona mesmo sem alimentação.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "MAX2",
+      "role": "contact",
+      "description": "Nível máximo (NF) — Par do MAX1.",
+      "position": {
+        "x": 0.833,
         "y": 0.92
       }
     }
@@ -201,6 +219,15 @@
       ],
       "normallyClosed": true,
       "controlledBy": "relay"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "MAX1",
+        "MAX2"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "full"
     }
   ],
   "appearance": {

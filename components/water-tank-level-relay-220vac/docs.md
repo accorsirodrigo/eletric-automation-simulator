@@ -12,6 +12,7 @@ Caixa d'água simulada com boia eletrônica alimentada em 220 Vca e saída a rel
 | C | Comum do relé | Contato seco. |
 | NA | Contato NA | Fecha com C quando precisa encher; abre quando a caixa enche. |
 | NF | Contato NF | Fechado com C em repouso (caixa cheia ou boia sem alimentação). |
+| MAX1 / MAX2 | Nível máximo (NF) | Contato seco fechado enquanto a caixa não está cheia; abre em 90 % ou mais, mesmo sem alimentação. Use para desligar sozinho uma partida manual. |
 
 **Estados**
 
