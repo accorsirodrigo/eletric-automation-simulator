@@ -37,6 +37,7 @@ import { Library } from './components/Library';
 import { PlcEditor } from './components/PlcEditor';
 import { McuDialog } from './components/McuDialog';
 import { ModbusPanel } from './components/ModbusPanel';
+import { isShareHash, readShareHash, shareLink } from './share';
 import { CHANNEL, plcDraftKey, type ChannelMsg } from './sync';
 
 type Drawer = 'library' | 'inspector' | undefined;
@@ -386,6 +387,54 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
     if (msg) notify(msg);
   };
 
+  const copyShareLink = async () => {
+    try {
+      const link = await shareLink(`${location.origin}${location.pathname}`, project);
+      try {
+        await navigator.clipboard.writeText(link);
+        notify(link.length > 8000 ? `Link copiado (${Math.ceil(link.length / 1000)} mil caracteres; alguns apps de mensagem cortam links longos).` : 'Link copiado. Ele guarda o projeto como está agora.');
+      } catch {
+        window.prompt('Copie o link do projeto:', link);
+      }
+    } catch (e) {
+      notify(`Não foi possível gerar o link: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  /** Abre o projeto do link (#p=...). Reaproveita um projeto salvo idêntico para não duplicar. */
+  const openFromLink = async () => {
+    const hash = location.hash;
+    if (!isShareHash(hash)) return;
+    // limpa já: recarregar a página não reabre o link por cima das alterações
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    try {
+      const r = parseProjectFile(await readShareHash(hash));
+      if (!r.project) return notify(`Link inválido: ${r.errors[0]}`, 'error');
+      const json = JSON.stringify(r.project);
+      let id: string | undefined;
+      for (const s of await repo.list()) {
+        if (s.name !== r.project.name) continue;
+        if (JSON.stringify(await repo.load(s.id)) === json) {
+          id = s.id;
+          break;
+        }
+      }
+      openRef.current(r.project, `Projeto "${r.project.name}" aberto pelo link.`, id ? { id } : { persist: true });
+    } catch (e) {
+      notify((e as Error).message, 'error');
+    }
+  };
+  const openRef = useRef(openProject);
+  openRef.current = openProject;
+  const linkRef = useRef(openFromLink);
+  linkRef.current = openFromLink;
+  useEffect(() => {
+    const onHash = () => void linkRef.current();
+    onHash();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     const r = parseProjectFile(await f.text());
@@ -487,6 +536,7 @@ export function App({ repo, initial }: { repo: ProjectRepository; initial: { id?
           <button disabled={running} onClick={() => openProject(emptyProject(), 'Quadro vazio.')}>Novo</button>
           <button disabled={running} title="Abrir um arquivo .project.json (entra na lista de projetos)" onClick={() => fileInput.current?.click()}>Abrir</button>
           <button onClick={() => downloadJson(project.name, project)}>Exportar</button>
+          <button title="Copiar um link que guarda o projeto inteiro (sem servidor)" onClick={() => void copyShareLink()}>Compartilhar</button>
           <button
             title="Exportar o esquema elétrico em SVG (uma folha A3 por arquivo)"
             onClick={() => {

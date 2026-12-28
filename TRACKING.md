@@ -93,6 +93,7 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-28 — Claude: compartilhar por link (`apps/web/src/share.ts`, `#p=1.<deflate base64url>`); sem servidor.
 - 2026-12-28 — Claude: bobina universal nos relés auxiliares e contatores; `contactor-3p-220vac` removido (pedido do usuário).
 - 2026-12-28 — Claude: conjunto bomba d'água 220 Vca (5 componentes, depois 4), behaviors `current-sensor`, `flow-source`,
   `flow-sink`, `load.currentState`, `process.adjustable`, `threshold` `over` (ADR 0012; próximo ADR livre: 0013).
