@@ -2,9 +2,13 @@
 
 ## Não publicado
 
+### Bobina universal
+
+- Relés auxiliares (`relay-24vdc-1no1nc`, `relay-24vdc-2no2nc`, `interface-relay-24vdc-1co`) e contatores (`contactor-2p-24vdc`, `contactor-3p-24vdc`) 1.2.0: a bobina aciona com qualquer tensão (sem `ratedVoltage`); os ids não mudaram.
+
 ### Bomba d'água e caixa (220 Vca)
 
-- **Componentes:** `power-supply-220vac` (rede monofásica L/N), `contactor-3p-220vac`, `submersible-pump-1cv-220vac` (consumo em slider), `water-tank-level-relay-220vac` (caixa com boia eletrônica: saída NA/NF, liga em ≤ 30 % e desliga acima de 90 %, nível em slider) e `overload-relay-adjustable` (relé de sobrecarga com ajuste de corrente e tempo de disparo).
+- **Componentes:** `power-supply-220vac` (rede monofásica L/N), `submersible-pump-1cv-220vac` (consumo em slider), `water-tank-level-relay-220vac` (caixa com boia eletrônica: saída NA/NF, liga em ≤ 30 % e desliga acima de 90 %, nível em slider) e `overload-relay-adjustable` (relé de sobrecarga com ajuste de corrente e tempo de disparo).
 - **Engine (ADR 0012):** `load.currentState` (consumo ajustável), behavior `current-sensor` (corrente dos polos), `flow-source`/`flow-sink` (o "cano" entre bomba e caixa é um fio), `process.adjustable` (slider na própria variável) e `threshold` `over` (estritamente acima).
 
 ### Arduino Uno (F7.1)

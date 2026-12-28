@@ -2,11 +2,11 @@
   "$schema": "../../schemas/component-manifest.v1.json",
   "schemaVersion": 1,
   "id": "relay-24vdc-1no1nc",
-  "name": "Relé auxiliar 24 Vcc 1NA+1NF",
-  "version": "1.1.0",
+  "name": "Relé auxiliar 1NA+1NF (bobina 5 a 220 V)",
+  "version": "1.2.0",
   "category": "Contatores e relés",
   "prefix": "K",
-  "description": "Relé auxiliar independente, com uma bobina virtual de 24 Vcc e dois contatos auxiliares.",
+  "description": "Relé auxiliar independente, com bobina universal (5 a 220 V) e dois contatos auxiliares.",
   "terminals": [
     {
       "id": "13",
@@ -29,7 +29,7 @@
     {
       "id": "A1",
       "role": "coil",
-      "description": "Positivo da bobina — Entrada de +24 V para energizar a bobina.",
+      "description": "Entrada da bobina — Entrada de tensão (fase ou +) para energizar a bobina.",
       "position": {
         "x": 0.75,
         "y": 0.08
@@ -56,7 +56,7 @@
     {
       "id": "A2",
       "role": "coil",
-      "description": "Retorno da bobina — Retorno 0 V; junto com A1 permite energizar a bobina.",
+      "description": "Retorno da bobina — Retorno (neutro ou 0 V); junto com A1 permite energizar a bobina.",
       "position": {
         "x": 0.75,
         "y": 0.92
@@ -79,8 +79,7 @@
         "A1",
         "A2"
       ],
-      "state": "energized",
-      "ratedVoltage": 24
+      "state": "energized"
     },
     {
       "type": "contact",

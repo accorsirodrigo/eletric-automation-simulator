@@ -1,18 +1,20 @@
-# Contator tripolar 24 Vcc (1NA+1NF)
+# Contator tripolar 1NA+1NF (bobina 5 a 220 V)
 
-Contator virtual com 3 polos principais, bobina de 24 Vcc e dois contatos auxiliares.
+Contator virtual com 3 polos principais, bobina universal (5 a 220 V) e dois contatos auxiliares.
 
 **Uso:** Manobra de cargas e circuitos de comando, retenção e intertravamento.
 
 | Bornes | Função | Comportamento |
 |---|---|---|
-| A1 | Positivo da bobina | Entrada de +24 V para energizar a bobina. |
-| A2 | Retorno da bobina | Retorno 0 V; junto com A1 permite energizar a bobina. |
+| A1 | Entrada da bobina | Entrada de tensão (fase ou +) para energizar a bobina. |
+| A2 | Retorno da bobina | Retorno (neutro ou 0 V); junto com A1 permite energizar a bobina. |
 | 13 / 14 | Contato auxiliar NA | Aberto com a bobina desenergizada; fecha quando energizada. |
 | 21 / 22 | Contato auxiliar NF | Fechado com a bobina desenergizada; abre quando energizada. |
 | 1 / 2 | Contato principal · polo 1 | 1: entrada; 2: saída. Aberto com a bobina desenergizada; fecha quando energizada. |
 | 3 / 4 | Contato principal · polo 2 | 3: entrada; 4: saída. Aberto com a bobina desenergizada; fecha quando energizada. |
 | 5 / 6 | Contato principal · polo 3 | 5: entrada; 6: saída. Aberto com a bobina desenergizada; fecha quando energizada. |
+
+> **Bobina universal:** aciona com qualquer tensão da bancada (5 V, 24 V, 220 V, CC ou CA). Por isso ligar na tensão "errada" não gera falha; num componente real, use a tensão da bobina comprada.
 
 **Estados**
 

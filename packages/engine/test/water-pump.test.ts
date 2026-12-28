@@ -20,7 +20,7 @@ function panel(extra: string[] = []): Simulation {
     components: [
       { id: 'G', type: 'power-supply-220vac' },
       { id: 'TK', type: 'water-tank-level-relay-220vac' },
-      { id: 'K', type: 'contactor-3p-220vac' },
+      { id: 'K', type: 'contactor-3p-24vdc' },
       { id: 'FR', type: 'overload-relay-adjustable' },
       { id: 'M', type: 'submersible-pump-1cv-220vac' },
     ],
@@ -90,5 +90,19 @@ describe('bomba submersa, boia eletrônica e relé de sobrecarga', () => {
     const sim = new Simulation(registry, { formatVersion: 1, name: 't', components: [{ id: 'TK', type: 'water-tank-level-relay-220vac', states: { level: 5 } }], wires: [] });
     expect(sim.getState('TK', 'need')).toBe(true);
     expect(sim.getState('TK', 'relay')).toBe(false);
+  });
+
+  it.each(['power-supply-5vdc', 'power-supply-24vdc', 'power-supply-220vac'])('bobina universal atua com %s', (supply) => {
+    const [p, n] = registry.get(supply).terminals.map((t) => t.id) as [string, string];
+    for (const type of ['relay-24vdc-1no1nc', 'relay-24vdc-2no2nc', 'interface-relay-24vdc-1co', 'contactor-2p-24vdc', 'contactor-3p-24vdc']) {
+      const sim = new Simulation(registry, {
+        formatVersion: 1,
+        name: 't',
+        components: [{ id: 'G', type: supply }, { id: 'K', type }],
+        wires: [wire(`G.${p}`, 'K.A1', 0), wire('K.A2', `G.${n}`, 1)],
+      });
+      expect(sim.getState('K', 'energized')).toBe(true);
+      expect(sim.lastResult.faults).toEqual([]);
+    }
   });
 });
