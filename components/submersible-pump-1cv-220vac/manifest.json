@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "submersible-pump-1cv-220vac",
+  "name": "Bomba submersa 1 cv 220 Vca",
+  "version": "1.0.0",
+  "category": "Cargas",
+  "prefix": "M",
+  "description": "Bomba d'água submersa monofásica de 1 cv, 220 Vca, com consumo de corrente ajustável.",
+  "terminals": [
+    {
+      "id": "L",
+      "role": "load",
+      "description": "Fase — Alimentação 220 V.",
+      "position": {
+        "x": 0.333,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "N",
+      "role": "load",
+      "description": "Neutro — Retorno da alimentação.",
+      "position": {
+        "x": 0.667,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AGUA",
+      "role": "signal",
+      "description": "Recalque de água — Ligue à entrada de água da caixa; há vazão enquanto a bomba funciona.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "running",
+      "type": "boolean",
+      "default": false,
+      "label": "Em funcionamento"
+    },
+    {
+      "id": "current",
+      "type": "number",
+      "default": 7,
+      "label": "Consumo",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 20,
+        "step": 0.5,
+        "unit": "A"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "L",
+        "N"
+      ],
+      "state": "running",
+      "ratedVoltage": 220,
+      "polarized": false,
+      "currentState": "current"
+    },
+    {
+      "type": "flow-source",
+      "terminal": "AGUA",
+      "activeState": "running"
+    }
+  ],
+  "appearance": {
+    "widthMm": 100,
+    "heightMm": 150,
+    "mount": "free",
+    "bodyColor": "#0369a1",
+    "indicatorState": "running",
+    "indicatorColor": "#38bdf8"
+  },
+  "schematic": {
+    "load": "generic"
+  }
+}

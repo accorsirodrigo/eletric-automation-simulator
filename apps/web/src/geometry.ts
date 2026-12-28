@@ -44,6 +44,7 @@ export function layoutOf(m: ComponentManifest): DeviceLayout {
   const rows = [
     ...(m.states ?? []).map((s) => (s.control ? (s.control.kind === 'slider' ? 44 : 28) : 0)).filter(Boolean),
     ...m.behaviors.filter((b) => b.type === 'timer' && b.elapsed).map(() => 26),
+    ...m.behaviors.filter((b) => b.type === 'current-sensor').map(() => 26),
   ];
   const need = rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * 5;
   // processo: barra + chaves de estado + indicadores + sliders

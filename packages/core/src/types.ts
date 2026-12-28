@@ -80,6 +80,37 @@ export interface LoadBehavior {
   polarized?: boolean;
   /** Consumo declarado quando energizada, em mA (orçamento de corrente; ver `maxCurrentMa`). */
   currentMa?: number;
+  /**
+   * Consumo lido de um estado number em ampères (ex.: slider de corrente de uma bomba),
+   * no lugar de `currentMa` fixo. Usar um OU outro.
+   */
+  currentState?: string;
+}
+
+/**
+ * Sensor de corrente em série (relé de sobrecarga): escreve num estado number, em ampères,
+ * a soma do consumo declarado das cargas cujo circuito passa por um dos caminhos. Cada
+ * caminho é um par de bornes ligado por um `contact` ou `bridge` do próprio componente.
+ * Com vários caminhos (polos), vale o maior.
+ */
+export interface CurrentSensorBehavior {
+  type: 'current-sensor';
+  paths: [string, string][];
+  state: string;
+}
+
+/** Saída de fluido (recalque de bomba): há vazão enquanto `activeState` é verdadeiro. */
+export interface FlowSourceBehavior {
+  type: 'flow-source';
+  terminal: string;
+  activeState: string;
+}
+
+/** Entrada de fluido (tanque): `state` = há vazão chegando de um `flow-source` ligado ao borne. */
+export interface FlowSinkBehavior {
+  type: 'flow-sink';
+  terminal: string;
+  state: string;
 }
 
 /** Fonte trifásica: três potenciais de fase distintos (sequência L1→L2→L3). */
@@ -346,6 +377,8 @@ export interface ProcessBehavior {
   max: number;
   unit: string;
   inputs: ProcessInput[];
+  /** A variável aceita ajuste por slider (ex.: nível da caixa); o processo continua do novo valor. */
+  adjustable?: boolean;
   /** first-order: constante de tempo em segundos. */
   timeConstantS?: number;
   /** first-order: valor de equilíbrio sem entradas (ex.: temperatura ambiente). Padrão: min. */
@@ -384,7 +417,8 @@ export interface ThresholdBehavior {
   input: string;
   /** Estado boolean calculado. */
   state: string;
-  mode: 'above' | 'below';
+  /** `over`: como `above`, mas estritamente maior que o limiar (ex.: corrente acima do ajuste). */
+  mode: 'above' | 'below' | 'over';
   /** Limiar: constante ou id de um estado number (ex.: ajuste do termostato em slider). */
   at: number | string;
   hysteresis?: number;
@@ -447,6 +481,9 @@ export type BehaviorDef =
   | AnalogMeterBehavior
   | ThreePhaseSourceBehavior
   | LoadBehavior
+  | CurrentSensorBehavior
+  | FlowSourceBehavior
+  | FlowSinkBehavior
   | ThreePhaseLoadBehavior
   | ContactBehavior
   | BridgeBehavior;

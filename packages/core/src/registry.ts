@@ -12,6 +12,8 @@ export class ManifestValidationError extends Error {
   }
 }
 
+const samePair = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t) => b.includes(t));
+
 /** Valida estrutura (JSON Schema) e semântica (referências internas). Retorna lista de problemas. */
 export function validateManifest(input: unknown): string[] {
   if (!validateSchema(input)) {
@@ -99,6 +101,29 @@ export function validateManifest(input: unknown): string[] {
         b.terminals.forEach((t) => needTerminal(where, t));
         distinct(where, b.terminals);
         needEngineState(where, b.state);
+        if (b.currentState !== undefined) {
+          if (states.get(b.currentState)?.type !== 'number') issues.push(`${where}: currentState "${b.currentState}" precisa ser um estado number`);
+          if (b.currentMa !== undefined) issues.push(`${where}: informe currentMa ou currentState (só um)`);
+        }
+        break;
+      case 'current-sensor':
+        for (const path of b.paths) {
+          path.forEach((t) => needTerminal(where, t));
+          distinct(where, path);
+          const conducts = m.behaviors.some(
+            (x) => (x.type === 'contact' && samePair(x.terminals, path)) || (x.type === 'bridge' && path.every((t) => x.terminals.includes(t))),
+          );
+          if (!conducts) issues.push(`${where}: caminho ${path.join('-')} precisa de um contact ou bridge nesses bornes`);
+        }
+        needNumberEngineState(where, b.state);
+        break;
+      case 'flow-source':
+        needTerminal(where, b.terminal);
+        needBoolState(where, b.activeState);
+        break;
+      case 'flow-sink':
+        needTerminal(where, b.terminal);
+        needEngineState(where, b.state);
         break;
       case 'three-phase-load':
         b.terminals.forEach((t) => needTerminal(where, t));
@@ -176,7 +201,12 @@ export function validateManifest(input: unknown): string[] {
         if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
         break;
       case 'process': {
-        needNumberEngineState(where, b.state);
+        if (b.adjustable) {
+          const own = states.get(b.state);
+          if (own?.type !== 'number' || own.control?.kind !== 'slider') issues.push(`${where}: adjustable exige "${b.state}" number com slider`);
+          if (writtenStates.has(b.state)) issues.push(`${where}: estado "${b.state}" escrito por mais de uma carga`);
+          writtenStates.add(b.state);
+        } else needNumberEngineState(where, b.state);
         if (!(b.min < b.max)) issues.push(`${where}: faixa inválida`);
         if (b.model === 'first-order' && b.timeConstantS === undefined) issues.push(`${where}: first-order exige timeConstantS`);
         if (b.model === 'integrator' && (b.timeConstantS !== undefined || b.base !== undefined)) issues.push(`${where}: timeConstantS/base só valem para first-order`);

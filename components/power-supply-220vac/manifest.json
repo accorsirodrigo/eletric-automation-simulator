@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "power-supply-220vac",
+  "name": "Fonte 220 Vca monofásica",
+  "version": "1.0.0",
+  "category": "Alimentação",
+  "prefix": "G",
+  "description": "Rede monofásica 220 Vca (fase e neutro) para simulação.",
+  "terminals": [
+    {
+      "id": "L",
+      "role": "power",
+      "description": "Fase — Potencial de fase 220 V.",
+      "position": {
+        "x": 0.333,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "N",
+      "role": "power",
+      "description": "Neutro — Referência da rede.",
+      "position": {
+        "x": 0.667,
+        "y": 0.92
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "power-source",
+      "positive": "L",
+      "negative": "N",
+      "voltage": 220,
+      "kind": "ac"
+    }
+  ],
+  "appearance": {
+    "widthMm": 45,
+    "heightMm": 90,
+    "mount": "din-rail",
+    "bodyColor": "#8d6e63"
+  }
+}

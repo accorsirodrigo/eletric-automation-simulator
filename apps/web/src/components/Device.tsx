@@ -1,4 +1,4 @@
-import type { AnalogMeterBehavior, ComponentInstance, ComponentManifest, McuBehavior, PlcExpansionBehavior, PlcRuntimeBehavior, ProcessBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
+import type { AnalogMeterBehavior, ComponentInstance, CurrentSensorBehavior, ComponentManifest, McuBehavior, PlcExpansionBehavior, PlcRuntimeBehavior, ProcessBehavior, StateDef, ThreePhaseLoadBehavior, TimerBehavior } from '@quadrolab/core';
 import type { McuStatus, StateValue } from '@quadrolab/engine';
 import type { PlcMemorySnapshot } from '@quadrolab/plc';
 import { manifestOf } from '../catalog';
@@ -50,6 +50,7 @@ export function Device(p: Props) {
   const timers = m.behaviors.filter((b): b is TimerBehavior => b.type === 'timer' && !!b.elapsed);
   const processes = m.behaviors.filter((b): b is ProcessBehavior => b.type === 'process');
   const mcu = m.behaviors.find((b): b is McuBehavior => b.type === 'mcu');
+  const sensor = m.behaviors.find((b): b is CurrentSensorBehavior => b.type === 'current-sensor');
   // endereço global de cada borne de I/O do módulo (ex.: borne I0 do DI8 no slot 1 → I4)
   const globalOf = (terminal: string) => {
     if (!expansion || !p.bus) return undefined;
@@ -97,9 +98,10 @@ export function Device(p: Props) {
           {plc && <PlcFace plc={plc} mem={p.plc} states={p.states} running={p.running} onProgram={p.onProgram} onControl={p.onControl} />}
           {expansion && <ModuleFace b={expansion} bus={p.bus} powered={p.running && p.states[expansion.poweredState] === true} />}
           {processes.map((b) => <ProcessFace key={b.state} m={m} b={b} states={p.states} running={p.running} />)}
+          {sensor && <SensorFace value={p.running ? (p.states[sensor.state] as number) : undefined} />}
           {meter && <MeterFace b={meter} value={p.running ? (p.states[meter.state] as number) : undefined} />}
           {motor && <MotorFace running={p.running && p.states[motor.state] === true} reverse={motor.reverseState ? p.states[motor.reverseState] === true : false} />}
-          {!plc && controls.map((s) => <Control key={s.id} def={s} value={p.states[s.id] ?? s.default} running={p.running} onChange={(v) => p.onControl(s.id, v)} />)}
+          {!plc && controls.map((s) => <Control key={s.id} def={s} value={p.states[s.id] ?? s.default} running={p.running} onChange={(v) => p.onControl(s.id, v)} named={controls.filter((c) => c.control?.kind === 'slider').length > 1} />)}
           {timers.map((b, i) => <TimerFace key={i} b={b} states={p.states} running={p.running} />)}
         </div>
       </foreignObject>
@@ -153,7 +155,7 @@ function McuFace({ instance, status, running, onOpen }: { instance: ComponentIns
   );
 }
 
-function Control({ def, value, running, onChange }: { def: StateDef; value: StateValue; running: boolean; onChange(v: StateValue): void }) {
+function Control({ def, value, running, onChange, named }: { def: StateDef; value: StateValue; running: boolean; onChange(v: StateValue): void; named?: boolean }) {
   const c = def.control!;
   if (c.kind === 'momentary') {
     const press = (v: boolean) => running && onChange(v);
@@ -195,6 +197,7 @@ function Control({ def, value, running, onChange }: { def: StateDef; value: Stat
   return (
     <label className="ctl-slider">
       <span className="ctl-value">
+        {named && `${def.label ?? def.id}: `}
         {n.toFixed(1)} {c.unit}
       </span>
       <input type="range" min={c.min ?? 0} max={c.max ?? 100} step={c.step ?? 1} value={n} onChange={(e) => onChange(Number(e.target.value))} />
@@ -291,6 +294,14 @@ function ProcessFace({ m, b, states, running }: { m: ComponentManifest; b: Proce
           <span key={s.id} className={`process-chip ${states[s.id] === true ? 'on' : ''}`} title={s.label ?? s.id}>{label(s)}</span>
         ))}
       </div>
+    </div>
+  );
+}
+
+function SensorFace({ value }: { value?: number }) {
+  return (
+    <div className="timer-face" title="Corrente declarada das cargas alimentadas por este componente">
+      <span className="timer-value">Corrente: {value === undefined ? '—' : `${value.toFixed(1)} A`}</span>
     </div>
   );
 }
