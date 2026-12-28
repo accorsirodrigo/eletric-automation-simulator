@@ -1,15 +1,17 @@
-# Relé auxiliar 24 Vcc 1NA+1NF
+# Relé auxiliar 1NA+1NF (bobina 5 a 220 V)
 
-Relé auxiliar independente, com uma bobina virtual de 24 Vcc e dois contatos auxiliares.
+Relé auxiliar independente, com bobina universal (5 a 220 V) e dois contatos auxiliares.
 
 **Uso:** Retenção lógica, intertravamento, multiplicação de contatos e sinalização.
 
 | Bornes | Função | Comportamento |
 |---|---|---|
-| A1 | Positivo da bobina | Entrada de +24 V para energizar a bobina. |
-| A2 | Retorno da bobina | Retorno 0 V; junto com A1 permite energizar a bobina. |
+| A1 | Entrada da bobina | Entrada de tensão (fase ou +) para energizar a bobina. |
+| A2 | Retorno da bobina | Retorno (neutro ou 0 V); junto com A1 permite energizar a bobina. |
 | 13 / 14 | Contato auxiliar NA | Aberto com a bobina desenergizada; fecha quando energizada. |
 | 21 / 22 | Contato auxiliar NF | Fechado com a bobina desenergizada; abre quando energizada. |
+
+> **Bobina universal:** aciona com qualquer tensão da bancada (5 V, 24 V, 220 V, CC ou CA). Por isso ligar na tensão "errada" não gera falha; num componente real, use a tensão da bobina comprada.
 
 **Estados**
 
