@@ -33,7 +33,7 @@ describe('exemplo: bomba da caixa em três modos', () => {
     expect(on()).toBe(false);
   });
 
-  it('semi: liga no botão, desliga ao encher e não religa sozinho', () => {
+  it('semi: liga no botão só com a boia pedindo água e desliga ao encher', () => {
     const { sim, press, on } = bench(SEMI, 20);
     expect(on()).toBe(false);
     press('SL');
@@ -42,8 +42,11 @@ describe('exemplo: bomba da caixa em três modos', () => {
     expect(on()).toBe(false);
     press('SL'); // cheia: não parte
     expect(on()).toBe(false);
-    sim.setState('TK', 'level', 10);
+    sim.setState('TK', 'level', 50); // boia ainda em repouso
+    press('SL');
     expect(on()).toBe(false);
+    sim.setState('TK', 'level', 20);
+    expect(on()).toBe(false); // não religa sozinha
     press('SL');
     expect(on()).toBe(true);
     press('SD');

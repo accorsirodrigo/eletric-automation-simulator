@@ -4,7 +4,6 @@
 
 ### Exemplo: bomba da caixa em três modos
 
-- `water-tank-level-relay-220vac` 1.1.0: contato **MAX1/MAX2** (NF de nível máximo).
 - Exemplo `bomba-caixa-220v-3-modos`: comando 220 V com emergência, liga/desliga e seletora manual / semiautomático / automático.
 
 ### Compartilhar por link
