@@ -147,7 +147,7 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
   regenerado (`npm run gen:validator`).
 - Novo recurso visível/comando → README.md e doc específico **no mesmo PR**; CHANGELOG em
   "Não lançado"; ROADMAP marca ✅/⏳.
-- ADR numerado em `docs/adr/` para decisão arquitetural (próximo livre: **0012**).
+- ADR numerado em `docs/adr/` para decisão arquitetural (próximo livre: **0013**).
 - Não editar `prototype/`. Textos de UI em português, identificadores em inglês.
 - Engine headless e determinística: nada de DOM, `node:*` ou relógio real em `packages/engine`.
 - Identidade dos commits feitos por agente: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit ...`
