@@ -1,0 +1,217 @@
+{
+  "$schema": "../../schemas/component-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "water-tank-level-relay-220vac",
+  "name": "Caixa d'água com boia eletrônica 220 Vca",
+  "version": "1.0.0",
+  "category": "Processos",
+  "prefix": "TK",
+  "description": "Caixa d'água simulada com boia eletrônica alimentada em 220 Vca e saída a relé NA/NF.",
+  "terminals": [
+    {
+      "id": "L",
+      "role": "load",
+      "description": "Fase — Alimentação 220 V da boia.",
+      "position": {
+        "x": 0.25,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "N",
+      "role": "load",
+      "description": "Neutro — Alimentação da boia.",
+      "position": {
+        "x": 0.5,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "AGUA",
+      "role": "signal",
+      "description": "Entrada de água — Ligue ao recalque da bomba; a caixa enche enquanto há vazão.",
+      "position": {
+        "x": 0.75,
+        "y": 0.08
+      }
+    },
+    {
+      "id": "C",
+      "role": "contact",
+      "description": "Comum do relé — Contato seco.",
+      "position": {
+        "x": 0.25,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NA",
+      "role": "contact",
+      "description": "Contato NA — Fecha com C quando precisa encher; abre quando a caixa enche.",
+      "position": {
+        "x": 0.5,
+        "y": 0.92
+      }
+    },
+    {
+      "id": "NF",
+      "role": "contact",
+      "description": "Contato NF — Fechado com C em repouso (caixa cheia ou boia sem alimentação).",
+      "position": {
+        "x": 0.75,
+        "y": 0.92
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "level",
+      "type": "number",
+      "default": 50,
+      "label": "Nível",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit": "%"
+      }
+    },
+    {
+      "id": "consumption",
+      "type": "number",
+      "default": 0,
+      "label": "Consumo de água",
+      "control": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "%"
+      }
+    },
+    {
+      "id": "powered",
+      "type": "boolean",
+      "default": false,
+      "label": "Boia alimentada"
+    },
+    {
+      "id": "inflow",
+      "type": "boolean",
+      "default": false,
+      "label": "Entrando água"
+    },
+    {
+      "id": "need",
+      "type": "boolean",
+      "default": false,
+      "label": "Pedindo água"
+    },
+    {
+      "id": "full",
+      "type": "boolean",
+      "default": false,
+      "label": "Cheia"
+    },
+    {
+      "id": "relay",
+      "type": "boolean",
+      "default": false,
+      "label": "Relé atuado"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "load",
+      "terminals": [
+        "L",
+        "N"
+      ],
+      "state": "powered",
+      "ratedVoltage": 220,
+      "currentMa": 20
+    },
+    {
+      "type": "flow-sink",
+      "terminal": "AGUA",
+      "state": "inflow"
+    },
+    {
+      "type": "process",
+      "model": "integrator",
+      "state": "level",
+      "label": "Nível",
+      "adjustable": true,
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "inputs": [
+        {
+          "state": "inflow",
+          "gain": 3,
+          "label": "Bomba (+3 %/s)"
+        },
+        {
+          "state": "consumption",
+          "gain": -2,
+          "label": "Consumo (até −2 %/s)"
+        }
+      ]
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "need",
+      "mode": "below",
+      "at": 30,
+      "hysteresis": 60
+    },
+    {
+      "type": "threshold",
+      "input": "level",
+      "state": "full",
+      "mode": "above",
+      "at": 90
+    },
+    {
+      "type": "timer",
+      "mode": "on-delay",
+      "inputs": [
+        "powered",
+        "need"
+      ],
+      "output": "relay",
+      "presetMs": 0
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "NA"
+      ],
+      "normallyClosed": false,
+      "controlledBy": "relay"
+    },
+    {
+      "type": "contact",
+      "terminals": [
+        "C",
+        "NF"
+      ],
+      "normallyClosed": true,
+      "controlledBy": "relay"
+    }
+  ],
+  "appearance": {
+    "widthMm": 120,
+    "heightMm": 160,
+    "mount": "free",
+    "bodyColor": "#0e7490",
+    "indicatorState": "relay",
+    "indicatorColor": "#38c172"
+  },
+  "schematic": {
+    "load": "generic"
+  }
+}

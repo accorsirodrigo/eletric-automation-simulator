@@ -288,6 +288,79 @@
               "currentMa": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "currentState": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "paths",
+              "state"
+            ],
+            "properties": {
+              "type": {
+                "const": "current-sensor"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 1
+              },
+              "state": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "terminal",
+              "activeState"
+            ],
+            "properties": {
+              "type": {
+                "const": "flow-source"
+              },
+              "terminal": {
+                "type": "string"
+              },
+              "activeState": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "terminal",
+              "state"
+            ],
+            "properties": {
+              "type": {
+                "const": "flow-sink"
+              },
+              "terminal": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
               }
             }
           },
@@ -1075,6 +1148,9 @@
               "label": {
                 "type": "string"
               },
+              "adjustable": {
+                "type": "boolean"
+              },
               "timeConstantS": {
                 "type": "number",
                 "exclusiveMinimum": 0
@@ -1184,7 +1260,8 @@
               "mode": {
                 "enum": [
                   "above",
-                  "below"
+                  "below",
+                  "over"
                 ]
               },
               "at": {

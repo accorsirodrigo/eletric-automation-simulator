@@ -36,7 +36,10 @@ Um projeto pode definir o valor inicial de estados controláveis por instância:
 |---|---|---|
 | `power-source` | `positive`, `negative`, `voltage`, `kind`, `maxCurrentMa?` | potenciais CC (+ / −); `maxCurrentMa` = capacidade declarada (ver [orçamento de corrente](#regras-elétricas-f70)) |
 | `three-phase-source` | `phases[3]`, `voltage`, `frequency?` | três potenciais de fase, sequência L1→L2→L3 |
-| `load` | `terminals[2]`, `state`, `ratedVoltage?`, `polarized?`, `currentMa?` | `state=true` quando liga + e − da mesma fonte CC; `polarized` exige + no 1º borne; `currentMa` = consumo declarado |
+| `load` | `terminals[2]`, `state`, `ratedVoltage?`, `polarized?`, `currentMa?` ou `currentState?` (number em A) | `state=true` quando liga + e − da mesma fonte CC; `polarized` exige + no 1º borne; `currentMa` = consumo declarado |
+| `current-sensor` | `paths[[a,b],...]`, `state` (number calculado, A) | sensor em série: soma o consumo das cargas cujo circuito passa pelo `contact`/`bridge` do caminho; com vários polos, vale o maior (ADR 0012) |
+| `flow-source` | `terminal`, `activeState` | saída de fluido: há vazão enquanto o estado boolean é verdadeiro |
+| `flow-sink` | `terminal`, `state` | entrada de fluido: `state` = há um `flow-source` ativo ligado por fio ao borne |
 | `three-phase-load` | `terminals[3]`, `state`, `reverseState?` | `state=true` com 3 fases distintas da mesma fonte; `reverseState=true` se a sequência estiver invertida |
 | `contact` | `terminals[2]`, `normallyClosed`, `controlledBy`, `activeWhen?` | conduz conforme estado (boolean, ou number == `activeWhen`) |
 | `bridge` | `terminals[]` | ligação interna fixa |
@@ -46,9 +49,9 @@ Um projeto pode definir o valor inicial de estados controláveis por instância:
 | `mcu` | `chip` (`atmega328p`), `clockHz`, `supply` {positive, negative, voltage}, `poweredState`, `resetState?` (momentary), `pins[]` (`terminal`, `port` B/C/D, `bit`, `adc?`, `levelState?`), `pinMaxCurrentMa?` | microcontrolador emulado (F7.1): roda o firmware Intel HEX da instância (`firmware`) — ver [Microcontrolador](#microcontrolador-mcu-f71) |
 | `analog-meter` | `signal`, `terminals` [SIG, COM], `state` (number calculado), `min`, `max`, `unit` | lê o sinal de uma saída analógica ou simulador; NaN sem sinal válido |
 | `timer` | `mode` (`on-delay`/`off-delay`/`pulse`/`cycle`), `inputs[]`, `output`, `presetMs` **ou** `presetState` + `presetUnit?` (`ms`/`s`/`min`, padrão `s`), `elapsed?`, `latch?` | temporizador em tempo virtual: escreve `output` a partir do E dos estados de `inputs` (ver abaixo) |
-| `process` | `model` (`integrator`/`first-order`), `state` (number calculado), `min`, `max`, `unit`, `inputs[]` (`state?`, `min?`, `max?`, `gain`, `label?`), `timeConstantS?`, `base?`, `label?` | processo simulado integrado no tempo virtual (ver abaixo) |
+| `process` | `model` (`integrator`/`first-order`), `state` (number calculado), `min`, `max`, `unit`, `inputs[]` (`state?`, `min?`, `max?`, `gain`, `label?`), `timeConstantS?`, `base?`, `label?`, `adjustable?` (a variável tem slider) | processo simulado integrado no tempo virtual (ver abaixo) |
 | `analog-transmitter` | `signal`, `terminals` [SIG, COM], `state` (number), `rangeMin`, `rangeMax`, `outMin`, `outMax` | converte um estado number em sinal 0–10 V / 4–20 mA lido por AI ou indicador |
-| `threshold` | `input` (number), `state` (boolean calculado), `mode` (`above`/`below`), `at` (número ou id de estado number), `hysteresis?` | chave de limiar com histerese; combine com `contact` |
+| `threshold` | `input` (number), `state` (boolean calculado), `mode` (`above`/`below`/`over` = estritamente acima), `at` (número ou id de estado number), `hysteresis?` | chave de limiar com histerese; combine com `contact` |
 
 ### Temporizador (`timer`)
 
@@ -89,6 +92,8 @@ Curto-circuito: potenciais de **classes diferentes** na mesma rede (+24 V com 0 
 | Optoacoplador | `load` na entrada (A–K, `ratedVoltage` da entrada, `polarized: true`) + `contact` C–E na saída |
 | Tanque simulado | `process` integrador (`level`) + `load` da bomba/válvula ou `analog-meter` da válvula proporcional como entradas + `threshold` + `contact` (LSL/LSH) + `analog-transmitter` (LT) |
 | Forno simulado | `process` de 1ª ordem (`temperature`, τ, `base` = ambiente) + `load` (SSR) e `analog-meter` 0–10 V como entradas + `threshold` com `at` em slider + `contact` NA/NF (termostato) + `analog-transmitter` (TT) |
+| Relé de sobrecarga por corrente | `current-sensor` nos polos + `threshold` `over` (ajuste em slider) + `timer` `on-delay` com `latch` |
+| Bomba e caixa d'água | bomba: `load` (`currentState`) + `flow-source`; caixa: `flow-sink` + `process` `adjustable` + `threshold` + `contact` |
 | Driver ULN2003 | por canal: `load` (INn–GND 5 V) + `contact` (OUTn–GND), saída em coletor aberto |
 
 ## Regras elétricas (F7.0)

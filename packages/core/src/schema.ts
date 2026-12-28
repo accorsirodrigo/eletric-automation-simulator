@@ -160,6 +160,37 @@ export const componentManifestSchema = {
               ratedVoltage: { type: 'number', exclusiveMinimum: 0 },
               polarized: { type: 'boolean' },
               currentMa: { type: 'number', exclusiveMinimum: 0 },
+              currentState: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['type', 'paths', 'state'],
+            properties: {
+              type: { const: 'current-sensor' },
+              paths: { type: 'array', items: pairOfTerminals, minItems: 1 },
+              state: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['type', 'terminal', 'activeState'],
+            properties: {
+              type: { const: 'flow-source' },
+              terminal: { type: 'string' },
+              activeState: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['type', 'terminal', 'state'],
+            properties: {
+              type: { const: 'flow-sink' },
+              terminal: { type: 'string' },
+              state: { type: 'string' },
             },
           },
           {
@@ -347,6 +378,7 @@ export const componentManifestSchema = {
               max: { type: 'number' },
               unit: { type: 'string' },
               label: { type: 'string' },
+              adjustable: { type: 'boolean' },
               timeConstantS: { type: 'number', exclusiveMinimum: 0 },
               base: { type: 'number' },
               inputs: {
@@ -390,7 +422,7 @@ export const componentManifestSchema = {
               type: { const: 'threshold' },
               input: { type: 'string' },
               state: { type: 'string' },
-              mode: { enum: ['above', 'below'] },
+              mode: { enum: ['above', 'below', 'over'] },
               at: { type: ['number', 'string'] },
               hysteresis: { type: 'number', minimum: 0 },
             },

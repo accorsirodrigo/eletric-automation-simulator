@@ -93,6 +93,10 @@ Nada em andamento. A F7.1 está na `main` e publicada. Quando o usuário decidir
 
 ### Log (mais recente em cima)
 
+- 2026-12-28 — Claude: conjunto bomba d'água 220 Vca (5 componentes), behaviors `current-sensor`, `flow-source`,
+  `flow-sink`, `load.currentState`, `process.adjustable`, `threshold` `over` (ADR 0012; próximo ADR livre: 0013).
+  Teste `packages/engine/test/water-pump.test.ts`. Branch `claude/loving-knuth-qlb8q7`.
+
 - 2026-12-18 — Claude: firmware `.bin` e `.elf` (branch `feat/f7-1-formatos`): `firmwareToHex` em
   `packages/mcu/src/firmware-file.ts` converte para Intel HEX (projeto continua `ihex`); .bin exige tabela de
   vetores AVR; .elf só AVR (e_machine 83), segmentos PT_LOAD com endereço físico < 0x800000. McuDialog aceita

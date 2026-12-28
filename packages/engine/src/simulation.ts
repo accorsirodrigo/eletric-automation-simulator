@@ -763,6 +763,8 @@ export class Simulation {
       }
     }
     this.write(component, state, v, 'external');
+    // slider na variável de um processo (ex.: nível da caixa): a integração continua do novo valor
+    for (const p of this.processes) if (p.component === component && p.behavior.state === state) p.value = Math.min(p.behavior.max, Math.max(p.behavior.min, v as number));
     return this.opts.autoSolve ? this.solve() : this.last;
   }
 
@@ -872,8 +874,9 @@ export class Simulation {
                 continue;
               }
               energized = true;
-              if (b.currentMa !== undefined) {
-                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), minusNode: term(cid, b.terminals[direct ? 1 : 0]), currentMa: b.currentMa });
+              const currentMa = b.currentState === undefined ? b.currentMa : Number(this.getState(cid, b.currentState)) * 1000;
+              if (currentMa !== undefined && currentMa > 0) {
+                draws.push({ component: cid, load: `${cid}:${b.state}`, source: s.key, plusNode: term(cid, b.terminals[direct ? 0 : 1]), minusNode: term(cid, b.terminals[direct ? 1 : 0]), currentMa });
               }
             }
             propose(cid, b.state, energized);
@@ -950,13 +953,25 @@ export class Simulation {
             const on = this.getState(cid, b.state) === true;
             let next = false;
             if (Number.isFinite(x) && Number.isFinite(at)) {
-              next = b.mode === 'above' ? x >= (on ? at - h : at) : x <= (on ? at + h : at);
+              const lim = on ? at - h : at;
+              next = b.mode === 'below' ? x <= (on ? at + h : at) : b.mode === 'above' ? x >= lim : x > lim;
             }
             propose(cid, b.state, next);
+          } else if (b.type === 'flow-sink') {
+            propose(cid, b.state, this.hasFlow(uf, term(cid, b.terminal)));
           } else if (b.type === 'analog-meter') {
             const v = this.analogAt(this.nets, term(cid, b.terminals[0]), uf.find(term(cid, b.terminals[1])), b.signal);
             propose(cid, b.state, v === null ? Number.NaN : Math.round(v * 1000) / 1000);
           }
+        }
+      }
+
+      // sensores de corrente: dependem de todas as cargas, por isso depois do laço
+      for (const [cid, m] of this.manifests) {
+        for (const b of m.behaviors) {
+          if (b.type !== 'current-sensor') continue;
+          const ma = Math.max(...b.paths.map((path) => this.currentThrough(sources, draws, cid, path)));
+          propose(cid, b.state, Math.round(ma) / 1000);
         }
       }
 
@@ -1067,6 +1082,37 @@ export class Simulation {
   }
 
   /**
+   * Corrente (mA) que passa por um caminho interno de um sensor: soma das cargas que perdem a
+   * ligação com a fonte quando esse caminho é aberto. Ramos em paralelo ao caminho não contam.
+   */
+  private currentThrough(sources: SourceInfo[], draws: Draw[], component: string, path: readonly string[]): number {
+    if (!draws.length) return 0;
+    const { uf } = this.buildNets(true, { component, path });
+    const counted = new Set<string>();
+    let total = 0;
+    for (const d of draws) {
+      const s = sources.find((x) => x.key === d.source)!;
+      const [plus, minus] = s.labels;
+      const fed = uf.find(d.plusNode) === uf.find(term(s.component, plus!.terminal)) && uf.find(d.minusNode) === uf.find(term(s.component, minus!.terminal));
+      if (fed || counted.has(d.load)) continue;
+      counted.add(d.load);
+      total += d.currentMa;
+    }
+    return total;
+  }
+
+  /** Há uma saída de fluido ativa na mesma ligação deste borne? */
+  private hasFlow(uf: UnionFind, node: string): boolean {
+    const net = uf.find(node);
+    for (const [cid, m] of this.manifests) {
+      for (const b of m.behaviors) {
+        if (b.type === 'flow-source' && uf.find(term(cid, b.terminal)) === net && this.getState(cid, b.activeState) === true) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Orçamento de corrente declarativo (a corrente real não é calculada):
    * - fonte: soma de `currentMa` das cargas que ela energiza (+ e − dela na carga);
    * - saída digital ligada de CLP/módulo: soma das cargas energizadas cujo borne + está na rede
@@ -1134,14 +1180,16 @@ export class Simulation {
   }
 
   /** withPlcOutputs=false monta as redes sem ligar as saídas digitais (CLP e microcontrolador) à alimentação. */
-  private buildNets(withPlcOutputs = true): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
+  private buildNets(withPlcOutputs = true, open?: { component: string; path: readonly string[] }): { uf: UnionFind; sources: SourceInfo[]; analogSources: NetView['analogSources'] } {
     const uf = new UnionFind();
     const sources: SourceInfo[] = [];
     const analogSources: NetView['analogSources'] = [];
     for (const [cid, m] of this.manifests) {
       for (const t of m.terminals) uf.add(term(cid, t.id));
       const sourceCount = m.behaviors.filter((x) => x.type === 'power-source' || x.type === 'three-phase-source').length;
+      const isOpen = (terminals: readonly string[]) => open?.component === cid && open.path.every((t) => terminals.includes(t));
       m.behaviors.forEach((b, i) => {
+        if ((b.type === 'contact' || b.type === 'bridge') && isOpen(b.terminals)) return;
         const key = sourceCount > 1 ? `${cid}#${i}` : cid;
         switch (b.type) {
           case 'bridge':
