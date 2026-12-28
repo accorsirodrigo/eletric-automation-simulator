@@ -20,7 +20,7 @@ function panel(extra: string[] = []): Simulation {
     components: [
       { id: 'G', type: 'power-supply-220vac' },
       { id: 'TK', type: 'water-tank-level-relay-220vac' },
-      { id: 'K', type: 'contactor-3p-220vac' },
+      { id: 'K', type: 'contactor-3p-24vdc' },
       { id: 'FR', type: 'overload-relay-adjustable' },
       { id: 'M', type: 'submersible-pump-1cv-220vac' },
     ],
